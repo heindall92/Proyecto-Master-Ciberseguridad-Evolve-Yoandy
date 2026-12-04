@@ -21,6 +21,8 @@
 </p>
 
 > Grupo **Proyecto Valhalla** · Máster en Ciberseguridad (Evolve Academy) · Práctica 3: de prototipo a producto · Octubre de 2026
+>
+> **Ficha del proyecto, con capturas y contexto:** [yoandyramirez.com/proyectos/valhalla-soc](https://yoandyramirez.com/proyectos/valhalla-soc/) · portafolio de Yoandy Ramírez Delgado (arquitectura, desarrollo e integración). Equipo completo en [Autores](#autores).
 
 **Valhalla SOC es un centro de operaciones de seguridad para laboratorio y equipos pequeños.** Un honeypot recibe ataques de verdad, Wazuh los detecta y los correlaciona, y una consola propia los convierte en trabajo de analista: triaje, incidentes con SLA, runbooks, caza de amenazas, inteligencia de vulnerabilidades e informes ejecutivos y de cumplimiento. Todo corre en local con Docker; la IA también, así que ningún dato del SOC sale de la máquina.
 
