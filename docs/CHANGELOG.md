@@ -4,6 +4,14 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ---
 
+## [Sin publicar] — 2026-12-04 — Auditoría de dependencias en verde
+
+### 🔒 Dependencias
+- **Backend**: `filelock` 3.29.0 → 4.2.1 y `msgpack` 1.2.1 → 1.2.3 (dependencias de `pip-audit` vía CacheControl; 10 CVE). `pip-audit` queda limpio y la suite pasa igual: **62/62**.
+- **Consola de escritorio**: Electron 41 → **45.6.1** (avisos altos en toda la rama ≤ 42.11.15). `electron-main.js` solo usa `BrowserWindow` básico y no necesita cambios.
+- **`tar` forzado a 8.1.2** con `overrides`: electron-builder y node-gyp siguen pidiendo `tar@^7`, y toda la rama 7 tiene avisos altos sin parche. Solo afecta a la herramienta de empaquetado, no a la consola web.
+- `npm audit fix` sin cambios de versión mayor (DOMPurify, react-router, undici, cross-spawn, fast-uri). Quedan 6 avisos moderados de electron-builder que el CI no bloquea (umbral: alto).
+
 ## [Sin publicar] — 2026-10-23 — Backend por módulos
 
 ### 🧱 Arquitectura
