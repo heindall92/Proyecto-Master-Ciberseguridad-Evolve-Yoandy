@@ -492,10 +492,6 @@ export function getRecentAlerts(limit = 200, hours = 168) {
   return http<any[]>(`/api/wazuh/recent-alerts?limit=${limit}&hours=${hours}`);
 }
 
-export function getAlertLevels(hours = 168) {
-  return http<any>(`/api/wazuh/alert-levels?hours=${hours}`);
-}
-
 export function getWazuhServices() {
   return http<any>("/api/wazuh/services");
 }
@@ -529,10 +525,6 @@ export function vtCheckDomain(domain: string) {
 }
 
 // Ollama Status
-export function getOllamaStatus() {
-  return http<any>("/api/ollama/status");
-}
-
 // IOC Registry
 export function listIOCs(status?: string, ioc_type?: string) {
   const params = new URLSearchParams();
@@ -608,7 +600,7 @@ export interface SocMetrics {
   techniques_seen: string[];
   techniques_covered: number | null;
   techniques_total: number | null;
-  alerts_24h: number;
+  alerts_24h: number | null;
   generated_at: string;
 }
 

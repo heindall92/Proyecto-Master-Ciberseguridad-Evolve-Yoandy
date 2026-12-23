@@ -6,8 +6,9 @@ import {
   getDashboardSummary, getRecentAlerts, getTopAttackers, getAlertVolume, listAgents, syncWazuhAlerts,
   getMitreCoverage, getWazuhServices, createTicketFromAlert, blockIp, getBlockedIps, AgentOut,
 } from "../lib/api";
+import { translateAlertDescription } from "../lib/alertTranslations";
 import { translations } from "./translations";
-import { useAppDispatch } from "../store/hooks";
+import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { setView, navigateToIntel } from "../store/uiSlice";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -51,7 +52,7 @@ function buildVolumeFallback(alerts: { timestamp?: string }[], hours: number): {
   return { points: buckets, labels };
 }
 
-function VolumeChart({ points, labels, emptyText }: { points: number[]; labels: string[]; emptyText: string }) {
+function VolumeChart({ points, labels, emptyText, unit }: { points: number[]; labels: string[]; emptyText: string; unit: string }) {
   const [hover, setHover] = useState<number | null>(null);
   if (!points.length) return <div className="vx-empty"><BarChart3 size={22} />{emptyText}</div>;
   const data = points.length === 1 ? [points[0], points[0]] : points;
@@ -68,7 +69,7 @@ function VolumeChart({ points, labels, emptyText }: { points: number[]; labels: 
   }, "");
   return (
     <div className="vx-chart">
-      {hover !== null && <span className="vx-chart__tip">{data[hover]} alertas</span>}
+      {hover !== null && <span className="vx-chart__tip">{data[hover]} {unit}</span>}
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none"
         onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); setHover(Math.round(((e.clientX - r.left) / r.width) * (data.length - 1))); }}
         onMouseLeave={() => setHover(null)}>
@@ -150,8 +151,11 @@ export default function DashboardFinal({ isLockedProp = false, showWidgetCatalog
   const catalogOpen = showWidgetCatalog !== undefined ? showWidgetCatalog : catalogInternal;
   const setCatalogOpen = setShowWidgetCatalog || setCatalogInternal;
 
-  const [summary, setSummary] = useState<any>({ metrics: { tickets_open: 0, total_alerts_24h: 0, critical_alerts: 0, unique_agents: 0 } });
+  const [summary, setSummary] = useState<any>({ metrics: { tickets_open: null, total_alerts_24h: null, critical_alerts: null, unique_agents: null } });
   const [alerts, setAlerts] = useState<any[]>([]);
+  // El indexador no responde: se avisa y las cifras quedan en «—», nunca en cero
+  const down = summary.siem_available === false;
+  const canAct = useAppSelector((s) => ["admin", "analyst", "analista"].includes(s.auth.user?.role ?? ""));
   const [topAttackers, setTopAttackers] = useState<any[]>([]);
   const [volumePoints, setVolumePoints] = useState<number[]>([]);
   const [volumeLabels, setVolumeLabels] = useState<string[]>([]);
@@ -171,7 +175,7 @@ export default function DashboardFinal({ isLockedProp = false, showWidgetCatalog
         getDashboardSummary(timeRange),
         getRecentAlerts(100, timeRange).catch(() => []),
         getTopAttackers(8, timeRange).catch(() => []),
-        getAlertVolume(timeRange, timeRange <= 1 ? "5m" : "1h").catch(() => []),
+        getAlertVolume(timeRange, timeRange <= 1 ? "5m" : timeRange <= 24 ? "1h" : "6h").catch(() => []),
         listAgents().catch(() => []),
         getMitreCoverage(timeRange).catch(() => []),
         getWazuhServices().catch(() => null),
@@ -190,7 +194,7 @@ export default function DashboardFinal({ isLockedProp = false, showWidgetCatalog
       if (vol && vol.length > 0) {
         pts = vol.map((p: any) => (typeof p === "object" ? p.count ?? 0 : p));
         lbls = vol.map((p: any, i: number) => (i === 0 || i === vol.length - 1 || i === Math.floor(vol.length / 2))
-          ? new Date(p.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "").filter(Boolean);
+          ? (timeRange > 24 ? new Date(p.time).toLocaleDateString(lang, { day: "2-digit", month: "short" }) : new Date(p.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })) : "").filter(Boolean);
       } else if ((recent || []).length > 0) {
         ({ points: pts, labels: lbls } = buildVolumeFallback(recent, timeRange));
       }
@@ -205,12 +209,14 @@ export default function DashboardFinal({ isLockedProp = false, showWidgetCatalog
     fetchData();
     setPage(0);
     const interval = setInterval(fetchData, 30000);
+    let late: ReturnType<typeof setTimeout>;
     const onNewAlert = (e: any) => {
       setAlerts((prev) => prev.some((a) => a.description === e.detail.description && a.timestamp === e.detail.timestamp) ? prev : [e.detail, ...prev].slice(0, 100));
-      getDashboardSummary(timeRange).then(setSummary).catch(() => {});
+      clearTimeout(late);
+      late = setTimeout(fetchData, 5000); // el indexador tarda unos segundos en tenerla (y trae su identificador)
     };
     window.addEventListener("valhalla-new-alert", onNewAlert);
-    return () => { clearInterval(interval); window.removeEventListener("valhalla-new-alert", onNewAlert); };
+    return () => { clearInterval(interval); clearTimeout(late); window.removeEventListener("valhalla-new-alert", onNewAlert); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timeRange]);
 
@@ -274,10 +280,12 @@ export default function DashboardFinal({ isLockedProp = false, showWidgetCatalog
   const pageAlerts = alerts.slice(page * pageSize, (page + 1) * pageSize);
 
   const sevCounts = useMemo(() => {
+    // Recuento del periodo completo: contar la tabla solo miraba las últimas 100 alertas
+    if (summary.metrics.by_severity) return summary.metrics.by_severity as Record<string, number>;
     const c: Record<string, number> = { critical: 0, high: 0, medium: 0, low: 0 };
     alerts.forEach((a) => { const s = (a.severity || "").toLowerCase(); if (s in c) c[s]++; });
     return c;
-  }, [alerts]);
+  }, [alerts, summary]);
   const sevTotal = Object.values(sevCounts).reduce((a, b) => a + b, 0);
   const sevLabel: Record<string, string> = { critical: t("critical"), high: t("high"), medium: t("medium"), low: t("low") };
 
@@ -288,11 +296,11 @@ export default function DashboardFinal({ isLockedProp = false, showWidgetCatalog
 
   const WIDGETS: Record<string, { name: string; w: number; h: number; render: () => React.ReactNode }> = {
     "kpi-1": { name: es ? "Alertas" : "Alerts", w: 3, h: 3, render: () => (
-      <KpiCard icon={Activity} tone="accent" label={`${es ? "Alertas" : "Alerts"} · ${rangeLabel}`} value={summary.metrics.total_alerts_24h || 0}
+      <KpiCard icon={Activity} tone="accent" label={`${es ? "Alertas" : "Alerts"} · ${rangeLabel}`} value={summary.metrics.total_alerts_24h}
         sub={es ? "Eventos del SIEM en el periodo" : "SIEM events in range"} spark={volumePoints} onClick={() => dispatch(setView("siem"))} />
     )},
     "kpi-2": { name: t("critical"), w: 3, h: 3, render: () => (
-      <KpiCard icon={ShieldAlert} tone="danger" label={es ? "Críticas" : "Critical"} value={summary.metrics.critical_alerts || 0}
+      <KpiCard icon={ShieldAlert} tone="danger" label={es ? "Críticas" : "Critical"} value={summary.metrics.critical_alerts}
         sub={es ? "Nivel de regla ≥ 12" : "Rule level ≥ 12"} />
     )},
     "kpi-3": { name: t("agents"), w: 3, h: 3, render: () => (
@@ -300,15 +308,15 @@ export default function DashboardFinal({ isLockedProp = false, showWidgetCatalog
         sub={es ? `de ${agents.length} registrados` : `of ${agents.length} registered`} onClick={() => dispatch(setView("assets"))} />
     )},
     "kpi-4": { name: es ? "Incidentes abiertos" : "Open incidents", w: 3, h: 3, render: () => (
-      <KpiCard icon={Siren} tone="warning" label={es ? "Incidentes abiertos" : "Open incidents"} value={summary.metrics.tickets_open || 0}
+      <KpiCard icon={Siren} tone="warning" label={es ? "Incidentes abiertos" : "Open incidents"} value={summary.metrics.tickets_open}
         sub={es ? "Abiertos, en curso o escalados" : "Open, in progress or escalated"} onClick={() => dispatch(setView("workspace"))} />
     )},
     "siem-flow": { name: "SIEM", w: 8, h: 17, render: () => (
       <section className="vx-card">
         <CardHead icon={Layers} title={es ? "Alertas Wazuh" : "Wazuh alerts"} meta={`${alerts.length} ${es ? "eventos" : "events"}`}>
-          <button className="vx-mini-btn" onClick={handleSync} disabled={busy} title={es ? "Crear incidentes a partir de alertas altas y críticas de la última hora" : "Create incidents from high/critical alerts of the last hour"}>
+          {canAct && <button className="vx-mini-btn" onClick={handleSync} disabled={busy} title={es ? "Crear incidentes a partir de alertas altas y críticas de la última hora" : "Create incidents from high/critical alerts of the last hour"}>
             <RefreshCw size={12} className={busy ? "vx-spin" : ""} />{es ? "Sincronizar" : "Sync"}
-          </button>
+          </button>}
           <button className="vx-iconbtn" onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page === 0} aria-label={es ? "Anterior" : "Previous"}><ChevronLeft size={15} /></button>
           <span className="vx-pager">{page + 1}/{totalPages}</span>
           <button className="vx-iconbtn" onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))} disabled={page >= totalPages - 1} aria-label={es ? "Siguiente" : "Next"}><ChevronRight size={15} /></button>
@@ -318,7 +326,7 @@ export default function DashboardFinal({ isLockedProp = false, showWidgetCatalog
             <div className="vx-table__head">
               <span>{es ? "Sev." : "Sev."}</span><span>{t("time")}</span><span>IP</span><span>{es ? "Agente" : "Agent"}</span><span>{t("description")}</span><span>{t("actions")}</span>
             </div>
-            {pageAlerts.length === 0 && <div className="vx-empty" style={{ height: 180 }}><Inbox size={22} />{es ? "Sin alertas en este periodo" : "No alerts in this range"}</div>}
+            {pageAlerts.length === 0 && <div className="vx-empty" style={{ height: 180 }}><Inbox size={22} />{down ? (es ? "Sin conexión con el indexador de Wazuh" : "Wazuh indexer unreachable") : es ? "Sin alertas en este periodo" : "No alerts in this range"}</div>}
             {pageAlerts.map((al, i) => {
               const sev = (al.severity || "info").toLowerCase();
               const ip: string = al.source_ip || "";
@@ -329,15 +337,15 @@ export default function DashboardFinal({ isLockedProp = false, showWidgetCatalog
                   <span className="vx-muted">{new Date(al.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span>
                   <span>{ip ? <button className="vx-ip" onClick={() => goIntel(ip)} title={es ? "Investigar en Threat Intel" : "Investigate in Threat Intel"}>{ip}</button> : <span className="vx-muted">—</span>}</span>
                   <span className="vx-muted">{al.agent_name || al.agent_id || "—"}</span>
-                  <span title={al.description}>{al.description || `Rule ${al.rule_id}`}</span>
+                  <span title={al.description}>{translateAlertDescription(al.description, lang) || `${es ? "Regla" : "Rule"} ${al.rule_id}`}</span>
                   <span className="vx-actions">
                     <button className="vx-mini-btn" onClick={() => handleCreateTicket(al)} disabled={busy} title={es ? "Crear incidente" : "Create incident"}><Plus size={12} />INC</button>
                     <HoldButton
                       onConfirm={() => handleBlock(ip)}
-                      disabled={!ip || isBlocked}
-                      title={!ip ? (es ? "Alerta sin IP de origen" : "No source IP") : isBlocked ? (es ? "IP ya bloqueada" : "IP already blocked") : (es ? `Mantén pulsado para bloquear ${ip}` : `Hold to block ${ip}`)}
+                      disabled={!ip || isBlocked || !canAct}
+                      title={!canAct ? (es ? "Solo administrador o analista" : "Admin or analyst only") : !ip ? (es ? "Alerta sin IP de origen" : "No source IP") : isBlocked ? (es ? "IP ya bloqueada" : "IP already blocked") : (es ? `Mantén pulsado para bloquear ${ip}` : `Hold to block ${ip}`)}
                     >
-                      <Ban size={12} />{isBlocked ? (es ? "Bloqueada" : "Blocked") : "Block"}
+                      <Ban size={12} />{isBlocked ? (es ? "Bloqueada" : "Blocked") : (es ? "Bloquear" : "Block")}
                     </HoldButton>
                   </span>
                 </div>
@@ -352,7 +360,7 @@ export default function DashboardFinal({ isLockedProp = false, showWidgetCatalog
         <CardHead icon={BarChart3} title={es ? "Volumen" : "Volume"} meta={rangeLabel}>
           <span className="vx-big">{volumePoints.reduce((a, b) => a + b, 0).toLocaleString()}</span>
         </CardHead>
-        <div className="vx-card__body"><VolumeChart points={volumePoints} labels={volumeLabels} emptyText={es ? "Sin datos" : "No data"} /></div>
+        <div className="vx-card__body"><VolumeChart points={volumePoints} labels={volumeLabels} unit={es ? "alertas" : "alerts"} emptyText={es ? "Sin datos" : "No data"} /></div>
       </section>
     )},
     "chart-levels": { name: es ? "Severidad" : "Severity", w: 4, h: 5, render: () => (
@@ -416,7 +424,7 @@ export default function DashboardFinal({ isLockedProp = false, showWidgetCatalog
     "stack-health": { name: es ? "Salud del stack" : "Stack health", w: 6, h: 9, render: () => {
       const items: { name: string; icon: LucideIcon; status?: string; hint?: string }[] = [
         { name: "Wazuh Manager", icon: Server, status: services?.manager || services?.status },
-        { name: "Wazuh Indexer", icon: Database, status: services?.indexer || (summary.status === "operational" ? "active" : undefined) },
+        { name: "Wazuh Indexer", icon: Database, status: services?.indexer || (down ? "down" : summary.status === "operational" ? "active" : undefined) },
         { name: "Cowrie SSH/Telnet", icon: Bug, status: services?.cowrie, hint: services?.cowrie_events_24h != null ? `${services.cowrie_events_24h} evt/24h` : undefined },
         { name: es ? "Honeypot (señuelo)" : "Honeypot (decoy)", icon: Radar, status: services?.honeypot || services?.cowrie },
         { name: es ? "Simulador atacante" : "Attack simulator", icon: Swords, status: services?.attacker },
@@ -484,6 +492,12 @@ export default function DashboardFinal({ isLockedProp = false, showWidgetCatalog
           ))}
         </div>
       </div>
+
+      {down && (
+        <p className="vx-down" role="alert"><Database size={16} />{es
+          ? "El indexador de Wazuh no responde: no se muestran alertas ni atacantes. Los incidentes siguen disponibles."
+          : "The Wazuh indexer is not responding: alerts and attackers are not shown. Incidents are still available."}</p>
+      )}
 
       <ResponsiveGridLayout
         className="layout"

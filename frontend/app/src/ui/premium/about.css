@@ -1,0 +1,27 @@
+/* Acerca de */
+.ab { max-width: 980px; margin: 0 auto; padding: 20px 16px 40px; display: grid; gap: 14px; font-family: var(--sans, inherit); }
+.ab-hero { padding: 12px 4px 10px; }
+.ab-hero h1 { margin: 0 0 8px; font-size: 30px; line-height: 1.1; letter-spacing: -.01em; color: var(--text-bright); }
+.ab p { margin: 0 0 8px; font-size: 15px; line-height: 1.55; color: var(--text); max-width: 68ch; }
+.ab .ab-muted { color: var(--text-dim); font-size: 13px; }
+.ab-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.ab-links .vp-btn { text-decoration: none; }
+.ab-card { padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg-panel); }
+.ab-card h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 15px; font-weight: 600; color: var(--text-bright); }
+.ab-card h2 svg { color: var(--signal); }
+.ab-card p:last-child { margin-bottom: 0; }
+.ab a:not(.vp-btn) { color: var(--signal); text-underline-offset: 3px; }
+.ab-team { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 16px; }
+.ab-team li { display: flex; gap: 12px; min-width: 0; }
+.ab-avatar { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; color: var(--signal); background: color-mix(in srgb, var(--signal) 12%, transparent); border: 1px solid color-mix(in srgb, var(--signal) 35%, transparent); }
+.ab-team strong { display: block; font-size: 15px; color: var(--text-bright); }
+.ab-team li span:not(.ab-avatar) { display: block; font-size: 13px; line-height: 1.4; color: var(--text-dim); }
+.ab-team nav { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 4px; font-size: 13px; }
+.ab-team nav a { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; }
+.ab-list { margin: 0; padding-left: 18px; display: grid; gap: 8px; font-size: 15px; line-height: 1.5; color: var(--text); max-width: 72ch; }
+.ab-stack { margin: 0; display: grid; }
+.ab-stack > div { display: grid; grid-template-columns: 1.1fr 1.6fr 1fr; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.ab-stack > div:first-child { border-top: 0; }
+.ab-stack dt { font-weight: 600; color: var(--text-bright); }
+.ab-stack dd { margin: 0; color: var(--text); }
+@media (max-width: 640px) { .ab-stack > div { grid-template-columns: 1fr; gap: 2px; } .ab-hero h1 { font-size: 26px; } }

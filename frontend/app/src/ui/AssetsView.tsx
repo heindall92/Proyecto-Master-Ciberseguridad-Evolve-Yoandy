@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import {
   Bug, Copy, Cpu, KeyRound, MemoryStick, Monitor, Network, Package, RefreshCw, Search, ServerCog, ShieldCheck, ShieldAlert, Wifi, WifiOff, X, Info,
 } from "lucide-react";
+import { loc, tr } from "../lib/idioma";
 import {
   listAgents, getAgentInventory, getAgentVulnerabilities, getVulnSummary, getLsaEndpoints, getLsaAlerts,
   type AgentInventory, type AgentVuln,
@@ -27,7 +28,7 @@ const osText = (a: any) => (typeof a.os === "object" && a.os ? `${a.os.name ?? "
 const ago = (iso?: string) => {
   if (!iso) return "—";
   const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-  return m < 1 ? "ahora" : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} d`;
+  return m < 1 ? tr("ahora") : m < 60 ? tr`hace ${m} min` : m < 1440 ? tr`hace ${Math.round(m / 60)} h` : tr`hace ${Math.round(m / 1440)} d`;
 };
 
 // Comandos reales de protección LSA (RunAsPPL). El comando anterior escribía una clave inexistente (Services\LSASS\RequireStart).
@@ -133,7 +134,7 @@ export default function AssetsView({ lang = "es", initialTab = "hosts" }: { lang
                     <span className="in-muted">{(a.version || "").replace("Wazuh ", "")}</span>
                     <span className="in-muted">{ago(a.lastKeepAlive || a.last_keep_alive)}</span>
                     <span className="as-vulns">{vs?.total ? <>
-                      {SEV.filter(s => vs[s]).map(s => <span key={s} className={`in-cvss ex-tone-${SEV_TONE[s]}`} title={SEV_ES[s]}>{vs[s]}</span>)}
+                      {SEV.filter(s => vs[s]).map(s => <span key={s} className={`in-cvss ex-tone-${SEV_TONE[s]}`} title={tr(SEV_ES[s])}>{vs[s]}</span>)}
                       {/* CVE recientes que NVD aún no ha puntuado: antes no se contaban en la fila */}
                       {unscored(vs) > 0 && <span className="in-cvss as-unscored" title={es ? "Sin puntuar todavía (CVE reciente sin CVSS)" : "Not scored yet"}>{unscored(vs)}</span>}
                     </> : <span className="in-muted" title={a.id === "000" ? (es ? "El manager no envía inventario de paquetes" : "Manager has no package inventory") : undefined}>{a.id === "000" ? (es ? "no analizado" : "not scanned") : "0"}</span>}</span>
@@ -183,7 +184,7 @@ export default function AssetsView({ lang = "es", initialTab = "hosts" }: { lang
               <header className="in-watch__head"><ShieldAlert size={15} /><h3>{es ? "Accesos a credenciales (24 h)" : "Credential access (24 h)"}</h3><span className="in-count">{lsa?.alerts.length ?? "…"}</span></header>
               {lsa?.alerts.length ? (
                 <ul className="in-engines as-alerts">
-                  {lsa.alerts.map(a => <li key={a.id}><b>{a.hostname}</b><span className="in-muted">{a.source_process} → {a.target_process} · {new Date(a.timestamp).toLocaleString("es-ES")}</span></li>)}
+                  {lsa.alerts.map(a => <li key={a.id}><b>{a.hostname}</b><span className="in-muted">{a.source_process} → {a.target_process} · {new Date(a.timestamp).toLocaleString(loc())}</span></li>)}
                 </ul>
               ) : <p className="in-empty">{es ? "Sin accesos a lsass.exe registrados." : "No lsass.exe access recorded."}</p>}
             </section>
@@ -242,7 +243,7 @@ export default function AssetsView({ lang = "es", initialTab = "hosts" }: { lang
               <div className="wk-section__body">
                 {vulns && vulns.length > 0 && (
                   <div className="wk-chipset" style={{ padding: "0 0 8px" }}>
-                    {["all", ...SEV, "none"].filter(s => s !== "none" || vulns.some(v => !SEV_ES[v.severity])).map(s => <button key={s} type="button" aria-pressed={vfilter === s} onClick={() => setVfilter(s)}>{s === "all" ? (es ? "Todas" : "All") : s === "none" ? (es ? "Sin puntuar" : "Unscored") : SEV_ES[s]} <small>{s === "all" ? vulns.length : s === "none" ? vulns.filter(v => !SEV_ES[v.severity]).length : vulns.filter(v => v.severity === s).length}</small></button>)}
+                    {["all", ...SEV, "none"].filter(s => s !== "none" || vulns.some(v => !SEV_ES[v.severity])).map(s => <button key={s} type="button" aria-pressed={vfilter === s} onClick={() => setVfilter(s)}>{s === "all" ? (es ? "Todas" : "All") : s === "none" ? (es ? "Sin puntuar" : "Unscored") : tr(SEV_ES[s])} <small>{s === "all" ? vulns.length : s === "none" ? vulns.filter(v => !SEV_ES[v.severity]).length : vulns.filter(v => v.severity === s).length}</small></button>)}
                   </div>
                 )}
                 {!vulns ? <p className="in-muted">{es ? "Consultando…" : "Loading…"}</p> : !vulns.length ? (
@@ -252,7 +253,7 @@ export default function AssetsView({ lang = "es", initialTab = "hosts" }: { lang
                     {shownVulns.slice(0, 100).map(v => (
                       <li key={v.cve + v.package}>
                         <span className="in-prod"><b>{v.cve}</b><small>{v.package} {v.version}</small></span>
-                        <span className={`in-cvss ${SEV_TONE[v.severity] ? `ex-tone-${SEV_TONE[v.severity]}` : "as-unscored"}`}>{v.score ?? "—"}<small>{SEV_ES[v.severity] ?? (es ? "Sin puntuar" : "Unscored")}</small></span>
+                        <span className={`in-cvss ${SEV_TONE[v.severity] ? `ex-tone-${SEV_TONE[v.severity]}` : "as-unscored"}`}>{v.score ?? "—"}<small>{tr(SEV_ES[v.severity] ?? "") || (es ? "Sin puntuar" : "Unscored")}</small></span>
                       </li>
                     ))}
                   </ul>

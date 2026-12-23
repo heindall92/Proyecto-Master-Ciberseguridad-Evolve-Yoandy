@@ -1,12 +1,13 @@
 import { createPortal } from "react-dom";
-import { useEffect, useState, useRef, useCallback, useMemo } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { Suspense, lazy, useEffect, useState, useRef, useCallback, useMemo } from "react";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import logger from "../lib/logger";
 import { sanitizePlainText } from "../lib/sanitize";
+import { ticketNews } from "../lib/ticketNews";
 import { ThemeProvider, createTheme, CssBaseline } from "@mui/material";
 import "./HUD.css";
 import "./light-theme-overrides.css";
-import { getAudioContext, playNotificationSound, playResolvedSound, playChatSound, playMentionSound, unlockAudioOnFirstGesture } from "./audio";
+import { playNotificationSound, playResolvedSound, playChatSound, playMentionSound, unlockAudioOnFirstGesture } from "./audio";
 
 import {
   login,
@@ -33,7 +34,7 @@ import {
   navigateToIntel, navigateToWorkspace, clearWorkspaceData,
 } from "../store/uiSlice";
 import {
-  setStats, patchStats, setRecentOpenTickets, setLastTicketCount, setNotifSeen,
+  setStats, patchStats, setRecentOpenTickets, setNotifSeen,
 } from "../store/dashboardSlice";
 import {
   setChatOpen, setActiveChatId, upsertMessage, setHistoryForChat, clearChat,
@@ -44,20 +45,8 @@ import {
   ChatMessage, ChatAttachment,
 } from "../store/chatSlice";
 
-import AssetsView from "./AssetsView";
-import SystemView from "./SystemView";
-import UsersView from "./UsersView";
 import DashboardSuperFinal from "./DashboardSuperFinal";
 import { translations } from "./translations";
-import SystemSettingsView from "./SystemSettingsView";
-import SiemView from "./SiemView";
-import IntelHub from "./intel/IntelHub";
-import CowrieView from "./CowrieView";
-import AnalystWorkspace from "./AnalystWorkspace";
-import RunbooksView from "./RunbooksView";
-import SocMaturityView from "./SocMaturityView";
-import ReportsCenter from "./ReportsCenter";
-import ProfileView from "./ProfileView";
 import CinematicIntro from "./components/CinematicIntro";
 import InviteActivation, { readInviteToken } from "./components/InviteActivation";
 import "./premium/premium.css";
@@ -79,6 +68,21 @@ import {
   KeyRound, BarChart3, FileText, ShieldCheck, BookOpen, Briefcase, FileBarChart, Users,
   Paperclip, SendHorizontal, X, File as FileIcon, FileSpreadsheet, Trash2,
 } from "lucide-react";
+
+// Cada sección se descarga al abrirla: la entrada solo carga la vista general
+const AssetsView = lazy(() => import("./AssetsView"));
+const SystemView = lazy(() => import("./SystemView"));
+const UsersView = lazy(() => import("./UsersView"));
+const SystemSettingsView = lazy(() => import("./SystemSettingsView"));
+const SiemView = lazy(() => import("./SiemView"));
+const IntelHub = lazy(() => import("./intel/IntelHub"));
+const CowrieView = lazy(() => import("./CowrieView"));
+const AnalystWorkspace = lazy(() => import("./AnalystWorkspace"));
+const RunbooksView = lazy(() => import("./RunbooksView"));
+const SocMaturityView = lazy(() => import("./SocMaturityView"));
+const ReportsCenter = lazy(() => import("./ReportsCenter"));
+const ProfileView = lazy(() => import("./ProfileView"));
+const AboutView = lazy(() => import("./AboutView"));
 
 // Adjuntos del chat: misma lista que el backend (schemas.CHAT_ATTACHMENT_TYPES). Sin SVG: puede llevar scripts.
 const CHAT_ATTACHMENT_TYPES = [
@@ -180,13 +184,13 @@ export default function App() {
   const tvMode = useAppSelector((s) => s.ui.tvMode);
   const theme = useAppSelector((s) => s.ui.theme);
   const lang = useAppSelector((s) => s.ui.lang);
+  const calma = useReducedMotion();
   const intelIp = useAppSelector((s) => s.ui.intelIp);
   const workspaceData = useAppSelector((s) => s.ui.workspaceData);
 
   // ── Dashboard ──
   const stats = useAppSelector((s) => s.dashboard.stats);
   const recentOpenTickets = useAppSelector((s) => s.dashboard.recentOpenTickets);
-  const lastTicketCount = useAppSelector((s) => s.dashboard.lastTicketCount);
   const notifSeen = useAppSelector((s) => s.dashboard.notifSeen);
 
   // ── Chat ──
@@ -212,6 +216,7 @@ export default function App() {
   const [showWidgetCatalog, setShowWidgetCatalog] = useState(false);
   // La intro se ve una vez por sesión: antes se guardaba la marca pero no se leía y se repetía en cada recarga
   const [showCinematic, setShowCinematic] = useState(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
     try { return sessionStorage.getItem('valhalla_intro_played') !== 'true'; } catch { return true; }
   });
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
@@ -227,6 +232,12 @@ export default function App() {
     return () => mq.removeEventListener('change', on);
   }, []);
   const navCollapsed = sidebarCollapsed;
+
+  // Estable: la intro reinicia su secuencia si esta función cambia en cada render
+  const endIntro = useCallback(() => {
+    try { sessionStorage.setItem('valhalla_intro_played', 'true'); } catch { /* sin almacenamiento */ }
+    setShowCinematic(false);
+  }, []);
 
   const chatEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -272,6 +283,13 @@ export default function App() {
     document.body.setAttribute('data-theme', theme);
   }, [theme]);
 
+  // El WebSocket vive más que un cambio de idioma: lee el idioma actual de aquí
+  const langRef = useRef(lang);
+  useEffect(() => {
+    langRef.current = lang;
+    document.documentElement.lang = lang;
+  }, [lang]);
+
   // Atajos globales: Ctrl/Cmd+K buscador, "?" centro de ayuda, Esc sale del modo TV.
   useEffect(() => {
     if (!user) return;
@@ -291,15 +309,6 @@ export default function App() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [user, tvMode, dispatch]);
-
-  useEffect(() => {
-    const ticketsNow = stats?.metrics?.tickets_open || 0;
-    if (ticketsNow > lastTicketCount || (lastTicketCount === 0 && ticketsNow > 0)) {
-      if (lastTicketCount > 0) playNotificationSound();
-      if (!notifSeen) dispatch(setNotifSeen(false));
-    }
-    dispatch(setLastTicketCount(ticketsNow));
-  }, [stats?.metrics?.tickets_open]);
 
   useEffect(() => {
     const handleNavigateIntel = (e: any) => dispatch(navigateToIntel(e.detail.ip));
@@ -378,28 +387,6 @@ export default function App() {
   };
 
   useEffect(() => {
-    const unlockAudio = () => {
-      const ctx = getAudioContext();
-      if (ctx.state === 'suspended') {
-        ctx.resume().then(() => {
-          playNotificationSound();
-          console.log("Audio unlocked and tested");
-        });
-      } else {
-        playNotificationSound();
-      }
-      window.removeEventListener('click', unlockAudio);
-      window.removeEventListener('keydown', unlockAudio);
-    };
-    window.addEventListener('click', unlockAudio);
-    window.addEventListener('keydown', unlockAudio);
-    return () => {
-      window.removeEventListener('click', unlockAudio);
-      window.removeEventListener('keydown', unlockAudio);
-    };
-  }, []);
-
-  useEffect(() => {
     let isMounted = true;
     if (import.meta.env.DEV && token === "offline-mode-token") {
       dispatch(setIsOffline(true));
@@ -440,6 +427,9 @@ export default function App() {
     document.body.setAttribute("data-scan", scanlines ? "on" : "off");
   }, [scheme, scanlines]);
 
+  // En un ref: con el estado de Redux, el intervalo se quedaba con la lista vacía del primer
+  // render y cada 15 s daba todos los incidentes por nuevos (y el sonido nunca sonaba).
+  const seenTickets = useRef<Set<number> | null>(null);
   const fetchStats = useCallback(() => {
     getOpenTicketsCount()
       .then((r) => {
@@ -449,17 +439,13 @@ export default function App() {
 
     listTickets(undefined, undefined, 10, 0, true)
       .then(activeTickets => {
-        const oldIds = new Set(recentOpenTickets.map(t => t.id));
-        const hasNew = activeTickets.some(t => !oldIds.has(t.id));
-
-        if (hasNew) {
+        const news = ticketNews(seenTickets.current, activeTickets);
+        seenTickets.current = new Set([...(seenTickets.current ?? []), ...news.fresh]);
+        if (news.fresh.length) {
           dispatch(setNotifSeen(false));
-          if (recentOpenTickets.length > 0) {
+          if (!news.first) {
             playNotificationSound();
-            const hasCritical = activeTickets.some(t => t.severity === 'critical' && !oldIds.has(t.id));
-            if (hasCritical) {
-              setTimeout(playNotificationSound, 800);
-            }
+            if (news.critical) setTimeout(playNotificationSound, 800);
           }
         }
 
@@ -468,15 +454,16 @@ export default function App() {
       .catch((e) => logger.error('[Dashboard] Tickets error:', e));
 
     getDashboardSummary().then(s => dispatch(setStats(s))).catch((e) => logger.error('[Dashboard] Summary error:', e));
-  }, [user, recentOpenTickets, dispatch]);
+  }, [dispatch]);
 
   useEffect(() => {
+    seenTickets.current = null; // otra cuenta ve otros incidentes
     if (user) {
       fetchStats();
       const iv = setInterval(fetchStats, 15000);
       return () => clearInterval(iv);
     }
-  }, [user]);
+  }, [user?.id, fetchStats]);
 
   const handleAssignToMe = async (ticketId: number) => {
     if (!user) return;
@@ -485,9 +472,10 @@ export default function App() {
       fetchStats();
       playResolvedSound();
       setNotifMenuOpen(false);
-      alert(lang === 'es' ? "Incidente asignado correctamente" : "Incident assigned successfully");
+      toast(lang === 'es' ? "Incidente asignado a tu cuenta." : "Incident assigned to you.", "ok");
     } catch (err) {
       logger.error("Error assigning ticket", err);
+      toast(lang === 'es' ? "No se pudo asignar el incidente." : "Could not assign the incident.", "err");
     }
   };
 
@@ -527,6 +515,7 @@ export default function App() {
               playNotificationSound();
             }
             dispatch(setNotifSeen(false));
+            if (payload.data) window.dispatchEvent(new CustomEvent("valhalla-new-alert", { detail: payload.data }));
             return;
           }
           if (payload?.type === "PRESENCE") {
@@ -540,10 +529,12 @@ export default function App() {
             const vpn = payload.ts?.login ? ` · VPN ${payload.ts.login}${payload.ts.device ? ` (${payload.ts.device})` : ""}` : ` · ${payload.network}`;
             if (payload.mismatch) {
               playNotificationSound();
-              toast(`ALERTA: ${payload.username} ha entrado con la cuenta de Tailscale ${payload.ts?.login}, pero tiene vinculada ${payload.expected}.`, "err", 15000);
+              toast(langRef.current === "es"
+                ? `ALERTA: ${payload.username} ha entrado con la cuenta de Tailscale ${payload.ts?.login}, pero tiene vinculada ${payload.expected}.`
+                : `ALERT: ${payload.username} signed in with Tailscale account ${payload.ts?.login}, but ${payload.expected} is the linked one.`, "err", 15000);
             } else if (payload.username !== user?.username || payload.device?.type === "móvil") {
               playChatSound();
-              toast(`${payload.kind === "activated" ? "Invitación activada" : "Conexión"}: ${payload.username} · ${where}${vpn}`, payload.kind === "activated" ? "ok" : "info", 9000);
+              toast(`${payload.kind === "activated" ? (langRef.current === "es" ? "Invitación activada" : "Invitation activated") : (langRef.current === "es" ? "Conexión" : "Sign-in")}: ${payload.username} · ${where}${vpn}`, payload.kind === "activated" ? "ok" : "info", 9000);
             }
             window.dispatchEvent(new CustomEvent("valhalla-session-event", { detail: payload }));
             return;
@@ -749,10 +740,7 @@ export default function App() {
   }, [chatInput, user, activeChatId, pendingAttachment, dispatch, lang]);
 
   if (showCinematic) {
-    return <CinematicIntro onComplete={() => {
-      sessionStorage.setItem('valhalla_intro_played', 'true');
-      setShowCinematic(false);
-    }} />;
+    return <CinematicIntro lang={lang} onComplete={endIntro} />;
   }
 
   if (loading) {
@@ -765,7 +753,7 @@ export default function App() {
             </div>
           </div>
           <div className="loading-tactical__text">
-            INICIALIZANDO SISTEMA<span className="loading-tactical__dots" />
+            {lang === 'es' ? 'INICIALIZANDO SISTEMA' : 'STARTING SYSTEM'}<span className="loading-tactical__dots" />
           </div>
         </div>
       </div>
@@ -807,11 +795,11 @@ export default function App() {
                  <div className="login-panel-icon">
                     <AlexanaLetter char="V" style={{ width: '36px', height: '36px', color: isOffline ? 'var(--danger)' : 'var(--signal)' }} />
                  </div>
-                 <h2 className="login-welcome">{inviteToken ? 'ACTIVAR CUENTA' : t('welcome')}</h2>
+                 <h2 className="login-welcome">{inviteToken ? (lang === 'es' ? 'ACTIVAR CUENTA' : 'ACTIVATE ACCOUNT') : t('welcome')}</h2>
               </div>
               {inviteToken ? <InviteActivation token={inviteToken} onDone={finishInvite} /> : (
               <form className="login-form" onSubmit={onLogin}>
-                 {prefillUser && <p className="invite-msg invite-msg--ok">Cuenta activada. Inicia sesión con tu nueva contraseña.</p>}
+                 {prefillUser && <p className="invite-msg invite-msg--ok">{lang === 'es' ? 'Cuenta activada. Inicia sesión con tu nueva contraseña.' : 'Account activated. Sign in with your new password.'}</p>}
                  {loginError && <p className="invite-msg invite-msg--err" role="alert"><AlertTriangle size={14} />{loginError}</p>}
                  <div className="login-field">
                    <label className="login-label" htmlFor="login-user">{t('user_id')}</label>
@@ -846,7 +834,7 @@ export default function App() {
     overview: LayoutDashboard, siem: Layers, assets: Monitor, incidents: Siren, monitors: Radar,
     health: Activity, audit: ScrollText, cowrie: Bug, threat: ShieldAlert, threatmap: Globe2,
     lsamonitor: KeyRound, system: Activity, bifrost: BarChart3, reports: FileText, cveintel: ShieldCheck, intel: ShieldAlert,
-    runbooks: BookOpen, workspace: Briefcase, users: Users,
+    runbooks: BookOpen, workspace: Briefcase, users: Users, about: Info,
   };
 
   // Threat Intel, CVE Intel y Threat Map viven ahora en "Inteligencia" (sus rutas antiguas siguen funcionando)
@@ -880,6 +868,7 @@ export default function App() {
     { id: 'bifrost', es: 'Bifröst', en: 'Bifröst', show: isAdminRole },
     { id: 'runbooks', es: 'Runbooks', en: 'Runbooks', show: true },
     { id: 'users', es: 'Usuarios', en: 'Users', show: isAdminRole },
+    { id: 'about', es: 'Acerca de', en: 'About', show: true },
   ];
   const MOBILE_LABEL: Record<string, [string, string]> = { overview: ['Inicio', 'Home'], workspace: ['Casos', 'Cases'] };
   const TAB_IDS = ['overview', 'siem', 'workspace', canReports ? 'reports' : 'intel'];
@@ -912,6 +901,7 @@ export default function App() {
     { id: 'workspace', es: 'Workspace de incidentes', en: 'Incident workspace', icon: Briefcase, kw: 'incidentes incidents tickets tabla kanban' },
     { id: 'reports', es: 'Centro de informes', en: 'Reports center', icon: FileText, reports: true, kw: 'informe ejecutivo tecnico pdf grc riesgo cumplimiento mitre iso ens nist report' },
     { id: 'users', es: 'Usuarios', en: 'Users', icon: Users, admin: true },
+    { id: 'about', es: 'Acerca de Valhalla SOC', en: 'About Valhalla SOC', icon: Info, kw: 'equipo autores licencia team credits version' },
     { id: 'profile', es: 'Mi perfil', en: 'My profile', icon: UserRound, kw: 'contraseña password avatar' },
     { id: 'settings', es: 'Ajustes globales', en: 'Global settings', icon: SlidersHorizontal, admin: true, kw: 'api keys ollama' },
   ];
@@ -950,7 +940,7 @@ export default function App() {
                  <AlexanaWord word="SOC" height="12px" color="var(--signal)" />
                  <AlexanaWord word="PRO" height="12px" color={theme === 'light' ? 'var(--text-faint)' : 'rgba(255,255,255,0.5)'} />
                </div>
-               <div className="topbar__sub" style={{ fontSize: '8px', color: 'var(--text-dim)', letterSpacing: '2px', fontFamily: 'var(--mono)' }}>BLUE TEAM · WAZUH 4.9.5 · CLASSIFIED // EYES ONLY</div>
+               <div className="topbar__sub" style={{ fontSize: '8px', color: 'var(--text-dim)', letterSpacing: '2px', fontFamily: 'var(--mono)' }}>BLUE TEAM · WAZUH 4.9.2 · CLASSIFIED // EYES ONLY</div>
             </div>
           </div>
 
@@ -958,7 +948,7 @@ export default function App() {
             <div className="topbar-stat-group">
               <div className="topbar-stat">
                 <span className="topbar-stat__label">{t('status')}</span>
-                <span className="topbar-stat__value topbar-stat__value--ok">{t('operative')}</span>
+                <span className={`topbar-stat__value topbar-stat__value--${stats?.siem_available === false ? 'warn' : 'ok'}`} title={stats?.siem_available === false ? (es ? 'El indexador de Wazuh no responde: faltan las alertas' : 'The Wazuh indexer is not responding: alerts are missing') : undefined}>{!stats ? '—' : stats.siem_available === false ? t('no_siem') : t('operative')}</span>
               </div>
               <div className="topbar-stat__divider" aria-hidden="true" />
               <div className="topbar-stat">
@@ -968,7 +958,7 @@ export default function App() {
               <div className="topbar-stat__divider" aria-hidden="true" />
               <div className="topbar-stat">
                 <span className="topbar-stat__label">{t('alerts_24h')}</span>
-                <span className={`topbar-stat__value${(stats?.metrics?.total_alerts_24h || 0) > 0 ? ' topbar-stat__value--warn' : ''}`}>{stats?.metrics?.total_alerts_24h || 0}</span>
+                <span className={`topbar-stat__value${(stats?.metrics?.total_alerts_24h || 0) > 0 ? ' topbar-stat__value--warn' : ''}`}>{stats?.metrics?.total_alerts_24h?.toLocaleString(es ? 'es-ES' : 'en-GB') ?? '—'}</span>
               </div>
             </div>
             <div className="vp-tb-cluster">
@@ -1058,6 +1048,7 @@ export default function App() {
                 <button role="menuitem" className="vp-menu-item" onClick={() => { setShowCinematic(true); setUserMenuOpen(false); }}><Play size={16} />{es ? 'Intro Hyperframe' : 'Hyperframe intro'}</button>
                 <div className="vp-menu-sep" />
                 <button role="menuitem" className="vp-menu-item" onClick={() => { setHelpOpen(true); setUserMenuOpen(false); }}><CircleHelp size={16} />{es ? 'Centro de ayuda' : 'Help center'}<span className="vp-menu-item__hint">?</span></button>
+                <button role="menuitem" className="vp-menu-item" onClick={() => { dispatch(setView("about")); setUserMenuOpen(false); }}><Info size={16} />{es ? 'Acerca de' : 'About'}</button>
                 <button role="menuitem" className="vp-menu-item vp-menu-item--danger" onClick={handleLogout}><LogOut size={16} />{t('exit')}</button>
               </div>
             </div>
@@ -1116,17 +1107,24 @@ export default function App() {
 
         {!tvMode && (
         <aside className={`sidenav ${navCollapsed ? 'collapsed' : ''}`}>
+          <div className="sidenav__label">{es ? 'Vigilancia' : 'Monitoring'}</div>
           <NavBtn id="overview" label={t('overview')} sub={t('overview_sub')} icon="i-overview" />
           <NavBtn id="siem" label={t('siem')} sub={t('siem_sub')} icon="i-siem" badge={stats?.metrics?.total_alerts_24h?.toLocaleString()} color="danger" />
-          {user?.role === 'admin' && <NavBtn id="assets" label={t('assets')} sub={t('assets_sub')} icon="i-assets" badge={stats?.metrics?.unique_agents} />}
-          {user?.role === 'admin' && <NavBtn id="system" label={lang === 'es' ? 'Sistema' : 'System'} sub={lang === 'es' ? 'Estado · Monitores · Auditoría' : 'Health · Monitors · Audit'} icon="i-metrics" />}
-          {user?.role === 'admin' && <NavBtn id="cowrie" label={t('cowrie')} sub={t('cowrie_sub')} icon="i-threat" badge="Ssh/Tel" color="amber" />}
-          <NavBtn id="intel" label={lang === 'es' ? 'Inteligencia' : 'Intelligence'} sub={lang === 'es' ? 'IOCs · CVE · Mapa' : 'IOCs · CVE · Map'} icon="i-threat" />
-          {user?.role === 'admin' && <NavBtn id="bifrost" label="Bifröst" sub={lang === 'es' ? 'Métricas · Hunting' : 'Metrics · Hunting'} icon="i-metrics" />}
+          {isAdmin && <NavBtn id="cowrie" label={t('cowrie')} sub={t('cowrie_sub')} icon="i-threat" badge="SSH/Tel" color="amber" />}
+          <NavBtn id="intel" label={es ? 'Inteligencia' : 'Intelligence'} sub={es ? 'IOCs · CVE · Mapa' : 'IOCs · CVE · Map'} icon="i-threat" />
+          <div className="sidenav__label">{es ? 'Respuesta' : 'Response'}</div>
+          <NavBtn id="workspace" label={t('workspace')} sub={t('workspace_sub')} icon="i-workspace" badge={incidentCount || null} color="amber" />
           <NavBtn id="runbooks" label={t('runbooks')} sub={t('runbooks_sub')} icon="i-playbook" />
-          <NavBtn id="workspace" label={t('workspace')} sub={t('workspace_sub')} icon="i-workspace" />
-          {user?.role !== 'viewer' && <NavBtn id="reports" label={lang === 'es' ? 'Informes' : 'Reports'} sub={lang === 'es' ? 'SOC · Ejecutivo · GRC' : 'SOC · Executive · GRC'} icon="i-metrics" />}
-          {user?.role === 'admin' && <NavBtn id="users" label={t('users')} sub={t('users_sub')} icon="i-overview" />}
+          {canReports && <NavBtn id="reports" label={es ? 'Informes' : 'Reports'} sub={es ? 'SOC · Ejecutivo · GRC' : 'SOC · Executive · GRC'} icon="i-metrics" />}
+          {isAdmin && (
+            <>
+              <div className="sidenav__label">{es ? 'Administración' : 'Administration'}</div>
+              <NavBtn id="assets" label={t('assets')} sub={t('assets_sub')} icon="i-assets" badge={stats?.metrics?.unique_agents} />
+              <NavBtn id="bifrost" label="Bifröst" sub={es ? 'Métricas · Hunting' : 'Metrics · Hunting'} icon="i-metrics" />
+              <NavBtn id="system" label={es ? 'Sistema' : 'System'} sub={es ? 'Estado · Auditoría' : 'Health · Audit'} icon="i-metrics" />
+              <NavBtn id="users" label={t('users')} sub={t('users_sub')} icon="i-overview" />
+            </>
+          )}
 
           {/* Collapse Button */}
           <button
@@ -1141,7 +1139,7 @@ export default function App() {
             <span className="navbtn__icon-wrap" style={{ transform: sidebarCollapsed ? 'rotate(180deg)' : 'none', transition: 'transform 0.3s' }}>
               <svg className="navbtn__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M15 18l-6-6 6-6" /></svg>
             </span>
-            {!sidebarCollapsed && <span className="navbtn__main">Colapsar Sidebar</span>}
+            {!sidebarCollapsed && <span className="navbtn__main">{es ? 'Contraer menú' : 'Collapse menu'}</span>}
           </button>
         </aside>
 
@@ -1195,15 +1193,16 @@ export default function App() {
             <AnimatePresence mode="wait">
               <motion.div
                 key={view}
-                initial={{ opacity: 0, y: 10, filter: 'blur(10px)' }}
+                initial={calma ? false : { opacity: 0, y: 10, filter: 'blur(10px)' }}
                 animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-                exit={{ opacity: 0, y: -10, filter: 'blur(10px)' }}
+                exit={calma ? undefined : { opacity: 0, y: -10, filter: 'blur(10px)' }}
                 transition={{ duration: 0.3, ease: "easeOut" }}
                 style={{ height: '100%' }}
               >
+                <Suspense fallback={<div className="ex-state" role="status"><span className="ex-state__spin" /></div>}>
                 {view === 'overview' && <DashboardSuperFinal isLockedProp={isLocked} showWidgetCatalog={showWidgetCatalog} setShowWidgetCatalog={setShowWidgetCatalog} lang={lang} />}
                 {(view === 'assets' || view === 'lsamonitor') && <AssetsView lang={lang} initialTab={view === 'lsamonitor' ? 'lsa' : 'hosts'} />}
-                {view === 'users' && <UsersView lang={lang} />}
+                {view === 'users' && <UsersView />}
                 {SYSTEM_VIEWS.includes(view) && <SystemView initialTab={view === 'audit' ? 'audit' : view === 'monitors' ? 'monitors' : 'health'} />}
                 {view === 'settings' && <SystemSettingsView lang={lang} />}
                 {view === 'siem' && <SiemView lang={lang} />}
@@ -1215,14 +1214,16 @@ export default function App() {
                 {(view === 'workspace' || view === 'incidents') && <AnalystWorkspace lang={lang} currentUser={user!} initialData={workspaceData} onClearInitialData={() => dispatch(clearWorkspaceData())} initialMode={view === 'incidents' ? 'table' : undefined} />}
                 {/* Centro de informes: SOC, ejecutivo y GRC (sustituye a Heimdall); se mantienen las rutas antiguas */}
                 {(view === 'reports' || view === 'executive-report' || view === 'heimdall') && <ReportsCenter lang={lang} initialTab={view === 'heimdall' ? 'grc' : view === 'executive-report' ? 'executive' : 'soc'} />}
+                {view === 'about' && <AboutView lang={lang} />}
                 {view === 'profile' && <ProfileView user={user} lang={lang} onUpdate={(u) => dispatch(setUser(u))} profilePic={profilePic} setProfilePic={(p) => dispatch(setProfilePic(p))} />}
-                {!['overview', 'assets', 'users', 'incidents', 'audit', 'settings', 'health', 'monitors', 'system', 'siem', 'threat', 'intel', 'cowrie', 'threatmap', 'lsamonitor', 'bifrost', 'heimdall', 'cveintel', 'runbooks', 'workspace', 'executive-report', 'reports', 'profile'].includes(view) && (
+                {!['overview', 'assets', 'users', 'incidents', 'audit', 'settings', 'health', 'monitors', 'system', 'siem', 'threat', 'intel', 'cowrie', 'threatmap', 'lsamonitor', 'bifrost', 'heimdall', 'cveintel', 'runbooks', 'workspace', 'executive-report', 'reports', 'profile', 'about'].includes(view) && (
                   <div className="panel" style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: '20px' }}>
                     <div style={{ fontSize: '48px', opacity: 0.3 }}>404</div>
-                    <div style={{ color: 'var(--text-dim)', letterSpacing: '2px', fontSize: '13px' }}>MÓDULO NO ENCONTRADO</div>
-                    <button onClick={() => dispatch(setView('overview'))} style={{ padding: '8px 20px', background: 'rgba(60,255,158,0.1)', border: '1px solid var(--signal)', color: 'var(--signal)', cursor: 'pointer', borderRadius: '8px', fontSize: '11px', fontWeight: 600 }}>← VOLVER A OVERVIEW</button>
+                    <div style={{ color: 'var(--text-dim)', letterSpacing: '2px', fontSize: '13px' }}>{es ? 'MÓDULO NO ENCONTRADO' : 'MODULE NOT FOUND'}</div>
+                    <button onClick={() => dispatch(setView('overview'))} style={{ padding: '8px 20px', background: 'rgba(60,255,158,0.1)', border: '1px solid var(--signal)', color: 'var(--signal)', cursor: 'pointer', borderRadius: '8px', fontSize: '11px', fontWeight: 600 }}>← {es ? 'VOLVER A VISTA GENERAL' : 'BACK TO OVERVIEW'}</button>
                   </div>
                 )}
+                </Suspense>
               </motion.div>
             </AnimatePresence>
           </div>
@@ -1275,7 +1276,7 @@ export default function App() {
             <div className="chat-panel__head">
               <span className="chat-panel__title">
                 {activeChatId === 'global'
-                  ? 'COMMS // EQUIPO'
+                  ? `COMMS // ${es ? 'EQUIPO' : 'TEAM'}`
                   : `DM // ${getDmPartner(activeChatId)?.username?.toUpperCase() || '???'}`
                 }
                 <span className="chat-panel__online" title={onlineUsers.map(u => `${u.username} (${u.role}): ${(u.detail ?? []).map(d => `${d.device.type} ${d.device.os} · ${d.network}`).join(' | ')}`).join('\n')}>
@@ -1292,12 +1293,12 @@ export default function App() {
             <div className="chat-body">
               {/* Sidebar */}
               <div className="chat-sidebar">
-                <div className="chat-sidebar__label">CANALES</div>
+                <div className="chat-sidebar__label">{es ? 'CANALES' : 'CHANNELS'}</div>
                 <button
                   className={`chat-sidebar__item${activeChatId === 'global' ? ' active' : ''}`}
                   onClick={() => { dispatch(setActiveChatId('global')); dispatch(clearUnread('global')); }}
                 >
-                  # EQUIPO
+                  # {es ? 'EQUIPO' : 'TEAM'}
                   {(unreadByChat.global || 0) > 0 && (
                     <div style={{ display: 'flex', alignItems: 'center' }}>
                       <span className="chat-sidebar__unread">{unreadByChat.global}</span>
@@ -1330,7 +1331,7 @@ export default function App() {
                   );
                 })}
 
-                <div className="chat-sidebar__label">NUEVO DM</div>
+                <div className="chat-sidebar__label">{es ? 'NUEVO DM' : 'NEW DM'}</div>
                 {teamUsers
                   .filter(u => u.id !== user?.id && !dmUserIds.includes(u.id))
                   .map(u => (
@@ -1346,8 +1347,8 @@ export default function App() {
                 <div className="chat-panel__messages">
                   {(chatMsgsByChat[activeChatId] || []).length === 0 && (
                     <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--text-faint)', fontSize: '10px', letterSpacing: '2px' }}>
-                      CANAL SEGURO ESTABLECIDO<br/>
-                      <span style={{ opacity: 0.6, fontSize: '9px' }}>SIN MENSAJES AÚN</span>
+                      {es ? 'CANAL SEGURO ESTABLECIDO' : 'SECURE CHANNEL READY'}<br/>
+                      <span style={{ opacity: 0.6, fontSize: '9px' }}>{es ? 'SIN MENSAJES AÚN' : 'NO MESSAGES YET'}</span>
                     </div>
                   )}
                   {(chatMsgsByChat[activeChatId] || []).map(msg => (
@@ -1404,7 +1405,7 @@ export default function App() {
                   {isAiTyping && (
                     <div className="chat-ai-typing" role="status" aria-live="polite">
                       <span className="chat-ai-typing__orb" />
-                      <span>IA escribiendo...</span>
+                      <span>{es ? 'IA escribiendo…' : 'AI typing…'}</span>
                     </div>
                   )}
                   <div ref={chatEndRef} />

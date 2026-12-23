@@ -20,7 +20,7 @@ from app.models import IOC, SystemSetting, User
 from app.ollama_client import draft_social_post
 from app.schemas import FirewallBlockIn, FirewallUnblockIn, IocCreate, IocUpdate, SocialPostIn, VtKeyIn
 from app.security import InputValidator
-from app.services.firewall import _apply_ip_block, _can_block_ips, _push_blocked_cdb
+from app.services.firewall import _apply_ip_block, _can_block_ips, _push_blocked_cdb, is_whitelisted
 from app.services.intel_keys import _resolve_abuseipdb_api_key, _resolve_vt_api_key
 
 router = APIRouter()
@@ -136,9 +136,33 @@ async def list_iocs_ep(status: str = None, ioc_type: str = None, db: AsyncSessio
     return (await db.execute(q)).scalars().all()
 
 
+def _require_ioc_editor(user: User) -> None:
+    """El registro de IOC decide qué se bloquea y qué queda en lista blanca: no puede tocarlo cualquiera."""
+    if not _can_block_ips(user):
+        raise HTTPException(403, "Solo admin o analista puede modificar el registro de IOC")
+
+
+def _reject_unconfirmed_block(ioc_type: str, new_status: str | None, current_status: str | None) -> None:
+    """Una IP solo pasa a «bloqueada» (o deja de estarlo) por /api/firewall/*, que lo confirma con Wazuh (RF-13)."""
+    if ioc_type != "ip" or new_status is None or new_status == current_status:
+        return
+    if new_status == "blocked":
+        raise HTTPException(409, "Para bloquear una IP usa /api/firewall/block: Wazuh tiene que confirmarlo")
+    if current_status == "blocked":
+        raise HTTPException(409, "La IP está bloqueada en Wazuh: usa antes /api/firewall/unblock")
+
+
+def _drop_whitelist_tags(ioc: IOC) -> None:
+    """Al salir de la lista blanca se va también su etiqueta; si se quedara, la IP no se podría bloquear nunca."""
+    if ioc.status != "whitelist":
+        ioc.tags = [t for t in (ioc.tags or []) if "whitelist" not in (t or "").lower()]
+
+
 @router.post("/api/ioc")
-async def add_ioc_ep(req: IocCreate, db: AsyncSession = Depends(get_db), _=Depends(get_current_user)):
+async def add_ioc_ep(req: IocCreate, db: AsyncSession = Depends(get_db), current: User = Depends(get_current_user)):
+    _require_ioc_editor(current)
     existing = (await db.execute(select(IOC).where(IOC.value == req.value))).scalar_one_or_none()
+    _reject_unconfirmed_block(req.ioc_type, req.status, existing.status if existing else None)
     if existing:
         if req.status:
             existing.status = req.status
@@ -147,6 +171,7 @@ async def add_ioc_ep(req: IocCreate, db: AsyncSession = Depends(get_db), _=Depen
             if req.vt_report:
                 existing.vt_report = req.vt_report
             existing.malicious_score = req.malicious_score
+            _drop_whitelist_tags(existing)
             await db.commit()
             await db.refresh(existing)
             return existing
@@ -174,23 +199,30 @@ async def add_ioc_ep(req: IocCreate, db: AsyncSession = Depends(get_db), _=Depen
 
 
 @router.patch("/api/ioc/{id}")
-async def update_ioc_ep(id: int, req: IocUpdate, db: AsyncSession = Depends(get_db), _=Depends(get_current_user)):
+async def update_ioc_ep(id: int, req: IocUpdate, db: AsyncSession = Depends(get_db), current: User = Depends(get_current_user)):
+    _require_ioc_editor(current)
     ioc = (await db.execute(select(IOC).where(IOC.id == id))).scalar_one_or_none()
     if not ioc:
         raise HTTPException(404, "IOC no encontrado")
+    _reject_unconfirmed_block(ioc.ioc_type, req.status, ioc.status)
     for field, value in req.model_dump(exclude_unset=True).items():
         if field == "tags" and value is not None:
             ioc.tags = list(set((ioc.tags or []) + value))
         else:
             setattr(ioc, field, value)
+    if req.status is not None:
+        _drop_whitelist_tags(ioc)
     await db.commit()
     return ioc
 
 
 @router.delete("/api/ioc/{id}")
-async def delete_ioc_ep(id: int, db: AsyncSession = Depends(get_db), _=Depends(get_current_user)):
+async def delete_ioc_ep(id: int, db: AsyncSession = Depends(get_db), current: User = Depends(get_current_user)):
+    _require_ioc_editor(current)
     ioc = (await db.execute(select(IOC).where(IOC.id == id))).scalar_one_or_none()
     if not ioc: raise HTTPException(404, "IOC no encontrado")
+    if ioc.ioc_type == "ip" and ioc.status == "blocked":  # borrarlo la dejaría bloqueada en Wazuh y sin registro
+        raise HTTPException(409, "La IP está bloqueada en Wazuh: desbloquéala antes de eliminarla")
     await db.delete(ioc)
     await db.commit()
     return {"ok": True}
@@ -228,7 +260,7 @@ async def firewall_block(
     ip = InputValidator.validate_ip(req.ip.strip())
 
     existing = (await db.execute(select(IOC).where(IOC.value == ip))).scalar_one_or_none()
-    if existing and any("whitelist" in (t or "").lower() for t in (existing.tags or [])):
+    if is_whitelisted(existing):
         raise HTTPException(409, "La IP está en lista blanca; retírala antes de bloquear")
 
     r = await _apply_ip_block(db, ip)
@@ -286,8 +318,12 @@ async def firewall_unblock(
         cdb_ok = int(cdb_res.get("error", 1)) == 0
         detail["cdb"] = cdb_res
     except Exception as e:
-        detail["cdb_error"] = str(e)
+        detail["cdb_error"] = str(e) or type(e).__name__
         logger.warning("Firewall unblock — CDB upload falló para %s: %s", ip, e)
+
+    if not cdb_ok:  # igual que al bloquear: si Wazuh no lo confirma, la IP sigue figurando como bloqueada
+        await db.rollback()
+        raise HTTPException(502, f"Wazuh no confirmó el desbloqueo de {ip}: sigue bloqueada")
 
     await db.commit()
     # iptables: el DROP activo expira por el <timeout> del active-response configurado en ossec.conf

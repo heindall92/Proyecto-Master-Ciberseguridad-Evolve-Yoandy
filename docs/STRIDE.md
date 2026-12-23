@@ -100,6 +100,7 @@ flowchart LR
 | D3 | Consultas de hunting o informes muy costosos | Ventanas acotadas (1-720 h), tamaños máximos, IA opcional en informes | `test_hunting_rechaza_consultas_y_ventanas_no_validas` | Medio |
 | D4 | El honeypot consume los recursos del SOC o sirve de trampolín hacia él | Cowrie y el atacante del laboratorio en la red `lab-net`, sin acceso a la BD, al manager, al indexador ni a Ollama; límites de memoria en los servicios de Wazuh | Comprobado con `nc` desde el atacante: solo alcanza el honeypot y la API autenticada | Medio: Cowrie y el backend sin límites de CPU/memoria |
 | D5 | Sondas internas que generan ruido en el SIEM | El chequeo de salud ya no conecta al honeypot (antes: ~2.400 sesiones falsas al día) | `routers/siem.py` (`_container_running`) | Bajo |
+| D6 | Una ráfaga de ataques satura el webhook y ciega al SOC: el manager entra desde una sola IP y agotaba el límite de escrituras (más de 60 alertas por minuto) | Las alertas que traen el secreto compartido no consumen ese cupo; sin él, el webhook tiene el mismo límite que cualquier escritura | `test_una_rafaga_de_alertas_no_deja_fuera_al_manager` | Bajo |
 
 ### E — Elevación de privilegios
 

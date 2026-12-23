@@ -25,6 +25,14 @@
     <group>connection_attempt,</group>
   </rule>
 
+  <!-- La regla 100101 vale para SSH; por Telnet, esta (antes toda conexión decía «SSH») -->
+  <rule id="100103" level="3">
+    <if_sid>100101</if_sid>
+    <protocol>^telnet$</protocol>
+    <description>Cowrie: New Telnet connection from $(src_ip)</description>
+    <group>connection_attempt,</group>
+  </rule>
+
   <rule id="100102" level="3">
     <if_sid>100100</if_sid>
     <field name="eventid">cowrie.client.version</field>
@@ -36,7 +44,7 @@
   <rule id="100110" level="5">
     <if_sid>100100</if_sid>
     <field name="eventid">cowrie.login.failed</field>
-    <description>Cowrie: Failed SSH login attempt — user: $(username) from $(src_ip)</description>
+    <description>Cowrie: Failed login attempt — user: $(username) from $(src_ip)</description>
     <group>authentication_failed,</group>
     <mitre>
       <id>T1110.001</id>
@@ -47,7 +55,7 @@
   <rule id="100111" level="10" frequency="5" timeframe="120">
     <if_matched_sid>100110</if_matched_sid>
     <same_field>src_ip</same_field>  <!-- Cowrie usa src_ip (no el estático srcip) -->
-    <description>Cowrie: SSH brute force attack detected from $(src_ip) — multiple failed logins</description>
+    <description>Cowrie: Brute force attack detected from $(src_ip) — multiple failed logins</description>
     <group>authentication_failures,brute_force,</group>
     <mitre>
       <id>T1110</id>
@@ -59,7 +67,7 @@
   <rule id="100112" level="9">
     <if_sid>100100</if_sid>
     <field name="eventid">cowrie.login.success</field>
-    <description>Cowrie: Successful SSH login — user: $(username) from $(src_ip) — HONEYPOT COMPROMISED</description>
+    <description>Cowrie: Successful login — user: $(username) from $(src_ip) — HONEYPOT COMPROMISED</description>
     <group>authentication_success,</group>
     <mitre>
       <id>T1078</id>
@@ -90,10 +98,12 @@
     </mitre>
   </rule>
 
-  <!-- Reconnaissance commands -->
+  <!-- Reconnaissance commands. Se compara la orden (campo input) con límites de palabra: con <match>
+       sobre el registro entero, "at " aparecía dentro de "cat " y un simple `cat /etc/passwd`
+       saltaba como persistencia; "id" sin argumentos no se detectaba. -->
   <rule id="100121" level="9">
     <if_sid>100120</if_sid>
-    <match>uname|whoami|id |cat /etc/passwd|cat /etc/shadow|ifconfig|ip addr|netstat|ps aux</match>
+    <field name="input" type="pcre2">(?:^|[\s;&amp;|(`])(?:(?:uname|whoami|id|ifconfig|netstat)\b|ss\s+-|ip\s+a(?:ddr)?\b|ps\s+-?[ae])|/etc/(?:passwd|shadow)\b</field>
     <description>Cowrie: Reconnaissance commands detected — $(input)</description>
     <group>command_execution,recon,</group>
     <mitre>
@@ -150,7 +160,7 @@
   <!-- Persistence via cron -->
   <rule id="100160" level="11">
     <if_sid>100120</if_sid>
-    <match>crontab|/etc/cron|at |systemctl enable</match>
+    <field name="input" type="pcre2">\bcrontab\b|/etc/cron|(?:^|[;&amp;|]\s*)at\s|\bsystemctl\s+enable\b</field>
     <description>Cowrie: Persistence mechanism detected — $(input)</description>
     <group>persistence,</group>
     <mitre>

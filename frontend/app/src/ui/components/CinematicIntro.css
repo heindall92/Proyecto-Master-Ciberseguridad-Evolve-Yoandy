@@ -266,3 +266,6 @@
 @media (max-width: 700px) {
   #c-tag { font-size: 8.5px; letter-spacing: .16em !important; max-width: 88vw; line-height: 1.7; }
 }
+
+.cinematic-skip { position: absolute; right: 20px; bottom: 20px; z-index: 1000; min-height: 40px; padding: 0 18px; border-radius: 20px; border: 1px solid rgba(255,255,255,.35); background: rgba(3,14,9,.6); color: #fff; font: 600 14px/1 var(--sans, sans-serif); cursor: pointer; transition: transform .16s cubic-bezier(0.23,1,0.32,1); }
+.cinematic-skip:active { transform: scale(.97); }

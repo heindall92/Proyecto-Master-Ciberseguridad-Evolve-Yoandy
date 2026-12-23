@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { LucideIcon } from "lucide-react";
+import { tr } from "../lib/idioma";
 import {
   FileBarChart, FileText, Landmark, Plus, Clock, ShieldCheck, ShieldAlert, Fingerprint, Printer, FileJson, Table2,
   CalendarRange, Bot, Loader2, History, Gauge, Layers, Target, Bug, Siren, Ban, ClipboardCheck, Lightbulb, BookOpen, Info,
@@ -355,7 +356,7 @@ export default function ReportsCenter({ lang = "es", initialTab = "soc" }: { lan
                   <button key={r.report_id} className={`rc-item${current?.report_id === r.report_id ? " rc-item--active" : ""}`} onClick={() => open(r.report_id)}>
                     <span className="rc-item__top"><b>{r.report_id}</b><span className={`rc-tlp rc-tlp--${r.tlp} rc-tlp--sm`}>{r.tlp}</span></span>
                     <span className="rc-item__period">{fmtDate(r.period_start, lang, false)} — {fmtDate(r.period_end, lang, false)}</span>
-                    <span className="rc-item__meta">{r.created_by} · {fmtDate(r.created_at, lang)}{r.risk_level ? <span className={`rc-riskchip rc-risk--${r.risk_level}`}>{r.risk_level}</span> : null}</span>
+                    <span className="rc-item__meta">{r.created_by} · {fmtDate(r.created_at, lang)}{r.risk_level ? <span className={`rc-riskchip rc-risk--${r.risk_level}`}>{tr(r.risk_level)}</span> : null}</span>
                   </button>
                 ))}
               </div>

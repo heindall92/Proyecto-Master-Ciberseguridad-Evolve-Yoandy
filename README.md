@@ -20,6 +20,11 @@
   <img src="docs/img/readme/overview.png" alt="Vista general de Valhalla SOC" width="880"/>
 </p>
 
+<p align="center">
+  <a href="https://heindall92.github.io/Proyecto-Master-Ciberseguridad-Evolve-Yoandy/"><b>▶ Probar la consola en el navegador</b></a><br/>
+  <sub>Sin instalar nada: la consola completa con ataques de ejemplo e IP ficticias. Nada de lo que hagas sale de tu navegador.</sub>
+</p>
+
 > Grupo **Proyecto Valhalla** · Máster en Ciberseguridad (Evolve Academy) · Práctica 3: de prototipo a producto · Octubre de 2026
 >
 > **Ficha del proyecto, con capturas y contexto:** [yoandyramirez.com/proyectos/valhalla-soc](https://yoandyramirez.com/proyectos/valhalla-soc/) · portafolio de Yoandy Ramírez Delgado (arquitectura, desarrollo e integración). Equipo completo en [Autores](#autores).
@@ -241,7 +246,7 @@ En `.env`: `VALHALLA_PUBLIC_URL=https://<máquina>.<tailnet>.ts.net`, esa misma 
 
 ## <img src="docs/assets/icons/list-checks.svg" width="20" height="20" valign="middle"/> Calidad
 
-Los [requisitos funcionales y no funcionales](docs/REQUISITOS.md) tienen criterios de aceptación comprobables. La suite del backend (62 pruebas) los verifica y genera la [matriz de trazabilidad](docs/TRAZABILIDAD.md) requisito → pruebas → resultado:
+Los [requisitos funcionales y no funcionales](docs/REQUISITOS.md) tienen criterios de aceptación comprobables. La suite del backend (89 pruebas) los verifica y genera la [matriz de trazabilidad](docs/TRAZABILIDAD.md) requisito → pruebas → resultado:
 
 ```bash
 bash scripts/run_tests.sh   # pytest en el contenedor backend + docs/TRAZABILIDAD.md
@@ -254,18 +259,27 @@ bash scripts/run_tests.sh   # pytest en el contenedor backend + docs/TRAZABILIDA
 | Incidentes, métricas y runbooks | 10 | Ciclo de vida con historial, MTTR con la fecha de resolución, métricas sin datos inventados, semilla idempotente. |
 | Chat, presencia y red | 11 | Privacidad de mensajes directos, adjuntos validados, IP real no falsificable, detección de VPN y HTTPS. |
 | Informes, inteligencia y operaciones | 11 | Huella SHA-256 que detecta manipulación, fórmula de prioridad de CVE, bloqueo solo si Wazuh lo confirma, auditoría sin cuerpos. |
+| SIEM y honeypot | 27 | Consultas que el indexador acepta, un fallo del SIEM se ve como fallo y no como «0 alertas», cada técnica ATT&CK con su código, registro de IOC protegido, ráfagas del manager sin perder alertas, señuelo coherente. |
 | Arranque y apagado | 5 | Esquema y datos semilla sin duplicar, producción no arranca sin administrador, el apagado no pierde auditorías en curso. |
 
 Las pruebas usan SQLite en memoria y dobles de Wazuh, OpenSearch, Ollama y Tailscale: no tocan datos ni servicios reales. Lo que no se puede automatizar (instalación en limpio, diseño adaptable, IA) figura en la matriz con su verificación manual.
 
-La consola tiene además **56 pruebas unitarias** (Vitest + Testing Library): saneado frente a XSS, cliente de la API (CSRF y renovación de sesión), estado global, botón de «mantener pulsado» y ausencia de recursos de terceros.
+La consola tiene además **78 pruebas unitarias** (Vitest + Testing Library): saneado frente a XSS, cliente de la API (CSRF y renovación de sesión), estado global, botón de «mantener pulsado», ausencia de recursos de terceros, textos en los dos idiomas y servidor de la demo.
 
 ```bash
 cd frontend && npm ci && npm test   # pruebas de la consola
 npm run typecheck                   # comprobación de tipos
 ```
 
-**Integración continua** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)): en cada *push* y *pull request*, GitHub Actions ejecuta las dos suites, la comprobación de tipos, el build de producción, `pip-audit` y `npm audit`, y construye las imágenes Docker del backend y del gateway. La auditoría de dependencias se repite cada lunes aunque no haya cambios.
+Las **reglas de detección** se prueban con el motor real de Wazuh: 24 ataques (72 eventos con el formato de Cowrie) pasan por `wazuh-logtest` en un manager desechable, y cada uno declara qué regla tiene que saltar.
+
+```bash
+bash scripts/test_rules.sh          # solo necesita Docker; no toca el SOC en marcha
+```
+
+La **demo** se recorre entera en un navegador real, en escritorio y móvil, claro y oscuro, español e inglés: falla si hay errores, pantallas vacías, desbordes o textos sin traducir (`scripts/demo/probar.mjs`). Sus alertas no están escritas a mano: son ataques sintéticos procesados por el motor de Wazuh y servidos por este mismo backend (`scripts/demo/grabar.py`).
+
+**Integración continua** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)): en cada *push* y *pull request*, GitHub Actions ejecuta las dos suites, la comprobación de tipos, el build de producción, las reglas de Wazuh, `pip-audit` y `npm audit`, y construye las imágenes Docker del backend y del gateway. La auditoría de dependencias se repite cada lunes aunque no haya cambios.
 
 ## <img src="docs/assets/icons/shield-check.svg" width="20" height="20" valign="middle"/> Seguridad
 
@@ -284,10 +298,10 @@ Un SOC es un objetivo en sí mismo. Resumen de los controles:
 ## <img src="docs/assets/icons/triangle-alert.svg" width="20" height="20" valign="middle"/> Limitaciones conocidas
 
 - **Catálogo de vulnerabilidades de Wazuh**: se carga desde una instantánea del CTI de Wazuh (`offline-url` en `wazuh_config/ossec.conf`, 16/09/2026), porque el catálogo que trae la imagen es de 2024 y ponerlo al día cambio a cambio tardaba días. Mientras no se cambie ese enlace, las CVE publicadas después no se detectan. El manager no envía inventario de paquetes, así que aparece como «no analizado». Las CVE aún sin CVSS se muestran como «sin puntuar».
-- **Mapa de ataques**: en el laboratorio todas las IPs son privadas y no se pueden geolocalizar; el mapa lo indica en lugar de situarlas en un país.
+- **Mapa de ataques**: el país sale de la base GeoLite2 que trae el propio indexador, así que ninguna IP se envía a terceros; la precisión es de país o ciudad aproximada. En el laboratorio todas las IPs son privadas y no se pueden geolocalizar: el mapa lo indica en lugar de situarlas en un país.
 - **IA en CPU**: el modelo de 3B es rápido de desplegar pero lento generando (~3 palabras/s) y limitado en razonamiento; sirve para redactar, no para decidir.
 - **Consola de Wazuh** con certificado autofirmado (aviso del navegador en `https://localhost:5601`).
-- **Comandos en el honeypot**: los accesos por Telnet no están dejando registro de los comandos ejecutados; está en revisión.
+- **Idioma**: la interfaz está en español e inglés; los runbooks, las recomendaciones y los documentos PDF se redactan en español.
 
 ## <img src="docs/assets/icons/folder-tree.svg" width="20" height="20" valign="middle"/> Estructura
 
@@ -298,7 +312,8 @@ valhalla-soc/
 │   ├── ui/                       Secciones (SIEM, Honeypots, Bifröst, Informes, Usuarios…)
 │   ├── ui/premium/               Sistema de diseño: tokens, vidrio, bordes de acento, móvil
 │   ├── ui/intel/                 Inteligencia: IOCs, vulnerabilidades, mapa
-│   ├── lib/                      Cliente de la API
+│   ├── lib/                      Cliente de la API y textos en inglés (idioma.en.ts)
+│   ├── demo/                     Demo pública: servidor en memoria y datos grabados
 │   └── store/                    Estado global (Redux Toolkit)
 │
 ├── ⚙️  backend/app/              API FastAPI
@@ -315,11 +330,11 @@ valhalla-soc/
 │   ├── tailscale.py              Identidad VPN e invitaciones de Tailscale
 │   └── runbooks_seed.py          Los 20 runbooks NIST
 │
-├── 🛡️  wazuh_config/            ossec.conf, reglas y decodificadores propios
+├── 🛡️  wazuh_config/            ossec.conf, reglas y decodificadores propios, con sus pruebas
 ├── 🍯 cowrie_config/            Configuración del honeypot
 ├── 🗡️  attacker/                 Atacante automático del laboratorio
 ├── 🔐 tailscale-whois/          Puente de solo lectura a tailscaled
-├── 📜 scripts/                   setup_env · gen_certs · wazuh_post_install · vpn-firewall · reset_admin
+├── 📜 scripts/                   setup_env · gen_certs · wazuh_post_install · vpn-firewall · reset_admin · test_rules · demo
 ├── 📄 docs/                      Documentación, capturas e iconos
 │
 ├── docker-compose.yml            Stack completo (perfiles: labs, tailscale, prod)

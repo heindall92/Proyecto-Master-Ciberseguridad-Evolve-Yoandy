@@ -3,6 +3,7 @@ Comprehensive Security Module for Valhalla SOC
 Provides: Rate Limiting, Input Validation, SQL Injection Protection, Brute Force Protection
 """
 import re
+import secrets
 import time
 import logging
 from typing import Optional
@@ -91,6 +92,12 @@ class RateLimiter:
 # Global rate limiter instance
 rate_limiter = RateLimiter()
 
+def webhook_token_ok(headers) -> bool:
+    """¿Trae la petición el secreto compartido con el manager de Wazuh? Solo mira cabeceras, no el cuerpo."""
+    token = headers.get("X-Valhalla-Webhook-Token") or headers.get("X-Wazuh-Integration-Key") or ""
+    return bool(settings.webhook_secret and token) and secrets.compare_digest(token.encode(), settings.webhook_secret.encode())
+
+
 async def rate_limit_middleware(request: Request, call_next):
     """Middleware to enforce rate limiting on mutating requests.
 
@@ -101,6 +108,12 @@ async def rate_limit_middleware(request: Request, call_next):
 
     skip_paths = {"/health", "/docs", "/openapi.json", "/api/auth/login", "/api/auth/logout"}
     if request.url.path in skip_paths:
+        return await call_next(request)
+
+    # Todas las alertas llegan desde la IP del manager: con el cupo de 60 por minuto, un ataque
+    # ruidoso lo bloqueaba 5 minutos y sus alertas se perdían justo entonces. Solo queda exento
+    # quien trae el secreto; sin él, el webhook cuenta como cualquier otra escritura.
+    if request.url.path == "/api/webhook/wazuh" and webhook_token_ok(request.headers):
         return await call_next(request)
 
     # El dashboard hace polling GET; no limitar lecturas (login ya usa slowapi).

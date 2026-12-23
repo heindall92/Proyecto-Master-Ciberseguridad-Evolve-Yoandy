@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
-  CircleHelp, X, Search, Rocket, ShieldAlert, Siren, Radar, Bot, Settings2,
+  CircleHelp, Info, X, Search, Rocket, ShieldAlert, Siren, Radar, Bot, Settings2,
   ChevronDown, ArrowRight, BookOpen, ExternalLink, Keyboard, MessageSquare, Activity, ScrollText,
 } from "lucide-react";
 
@@ -29,7 +29,7 @@ const CONTENT: Record<Lang, Group[]> = {
       blurb: "De dónde salen las alertas, severidades, agentes y respuesta activa.",
       faqs: [
         { q: "¿De dónde salen las alertas del SIEM?", a: "Del **Wazuh Indexer**: el backend consulta los índices `wazuh-alerts-*` y además recibe en tiempo real las alertas que el manager envía al webhook `/api/webhook/wazuh`. Cada envío va firmado con **HMAC-SHA256** usando `WEBHOOK_SECRET`; si la firma no coincide, se rechaza." },
-        { q: "¿Qué significan las severidades?", a: "Se derivan del **nivel de la regla de Wazuh** (0–15). Los niveles altos se muestran como **crítico** o **alto** y cuentan en los contadores de la Vista general; los bajos se consideran informativos." },
+        { q: "¿Qué significan las severidades?", a: "Se derivan del **nivel de la regla de Wazuh** (0–15). **Crítica** desde 12, **alta** desde 9, **media** desde 5 y **baja** por debajo. El panel, el SIEM y los informes usan la misma escala." },
         { q: "¿Qué es un agente y cómo sé si está activo?", a: "Un agente Wazuh es el software instalado en cada equipo monitorizado. En **Activos** ves su estado; la tarjeta **Agentes** de la Vista general indica cuántos están activos del total registrado." },
         { q: "¿Qué hace la respuesta activa (Active Response)?", a: "Ejecuta acciones automáticas en el agente ante reglas concretas, por ejemplo **bloquear una IP** atacante. Se configura en `wazuh_config/ossec.conf` y está documentada en `docs/WAZUH_ACTIVE_RESPONSE.md`." },
       ],
@@ -50,7 +50,7 @@ const CONTENT: Record<Lang, Group[]> = {
       faqs: [
         { q: "¿Qué necesito para usar Threat Intel?", a: "Claves de **VirusTotal** y **AlienVault OTX** en **Ajustes globales**. Se guardan cifradas con **AES-256-GCM** y nunca se muestran completas. Las consultas a VirusTotal están limitadas a `10/minuto` para respetar la cuota gratuita." },
         { q: "¿Qué es el honeypot Cowrie?", a: "Un servidor SSH/Telnet **señuelo** (puertos `2222` y `2223`) que registra credenciales, comandos y descargas de los atacantes. Sus eventos alimentan la vista **Honeypots** y el **Threat Map**. Úsalo solo en tu laboratorio." },
-        { q: "¿Qué muestra el Threat Map?", a: "La geolocalización de las IP atacantes reales registradas por el honeypot y Wazuh. Las ubicaciones se guardan en caché para no repetir consultas." },
+        { q: "¿Qué muestra el Threat Map?", a: "El país de las IP atacantes registradas por el honeypot y Wazuh. La ubicación sale de la base **GeoLite2** del propio indexador, sin enviar las IP a ningún servicio. Las IP privadas del laboratorio no tienen ubicación." },
         { q: "¿Qué es CVE Intel?", a: "Lista las vulnerabilidades del catálogo **CISA KEV** (explotadas activamente), busca exploits públicos por CVE en Exploit-DB y puede redactar con IA un borrador de aviso para difundir internamente." },
       ],
     },
@@ -90,7 +90,7 @@ const CONTENT: Record<Lang, Group[]> = {
       blurb: "Where alerts come from, severities, agents and active response.",
       faqs: [
         { q: "Where do SIEM alerts come from?", a: "From the **Wazuh Indexer**: the backend queries the `wazuh-alerts-*` indices and also receives real-time alerts sent by the manager to `/api/webhook/wazuh`. Each delivery is signed with **HMAC-SHA256** using `WEBHOOK_SECRET`; mismatching signatures are rejected." },
-        { q: "What do the severities mean?", a: "They derive from the **Wazuh rule level** (0–15). High levels are shown as **critical** or **high** and count in the Overview counters; low levels are informational." },
+        { q: "What do the severities mean?", a: "They derive from the **Wazuh rule level** (0–15). **Critical** from 12, **high** from 9, **medium** from 5 and **low** below that. The dashboard, SIEM and reports share the same scale." },
         { q: "What is an agent and how do I know it is active?", a: "A Wazuh agent is the software installed on each monitored host. **Assets** shows its status; the **Agents** card on the Overview shows how many are active out of those registered." },
         { q: "What does Active Response do?", a: "It runs automatic actions on the agent for specific rules, for example **blocking an attacking IP**. It is configured in `wazuh_config/ossec.conf` and documented in `docs/WAZUH_ACTIVE_RESPONSE.md`." },
       ],
@@ -111,7 +111,7 @@ const CONTENT: Record<Lang, Group[]> = {
       faqs: [
         { q: "What do I need for Threat Intel?", a: "**VirusTotal** and **AlienVault OTX** keys in **Global settings**. They are stored encrypted with **AES-256-GCM** and never shown in full. VirusTotal lookups are rate limited to `10/minute` to respect the free quota." },
         { q: "What is the Cowrie honeypot?", a: "A **decoy** SSH/Telnet server (ports `2222` and `2223`) that records attacker credentials, commands and downloads. Its events feed the **Honeypots** view and the **Threat Map**. Use it in your lab only." },
-        { q: "What does the Threat Map show?", a: "The geolocation of real attacking IPs recorded by the honeypot and Wazuh. Locations are cached to avoid repeated lookups." },
+        { q: "What does the Threat Map show?", a: "The country of attacking IPs recorded by the honeypot and Wazuh. Locations come from the **GeoLite2** database inside the indexer, so no IP is sent to any service. Private lab IPs have no location." },
         { q: "What is CVE Intel?", a: "It lists vulnerabilities from the **CISA KEV** catalogue (actively exploited), searches public exploits per CVE in Exploit-DB and can draft an internal advisory with AI." },
       ],
     },
@@ -300,6 +300,7 @@ export default function HelpCenter({ open, onClose, lang, isAdmin, onNavigate, o
             </ul>
             <div className="vp-help__cta-actions">
               <button className="vp-btn vp-btn--primary" onClick={() => { onClose(); onOpenChat(); }}><MessageSquare size={14} />{es ? "Abrir chat" : "Open chat"}</button>
+              <button className="vp-btn" onClick={() => go("about")}><Info size={14} />{es ? "Acerca de" : "About"}</button>
               {isAdmin && <button className="vp-btn" onClick={() => go("health")}><Activity size={14} />{es ? "Estado" : "Health"}</button>}
               {isAdmin && <button className="vp-btn" onClick={() => go("audit")}><ScrollText size={14} />{es ? "Auditoría" : "Audit"}</button>}
             </div>

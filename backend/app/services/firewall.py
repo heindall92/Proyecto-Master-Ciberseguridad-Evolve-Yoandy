@@ -15,6 +15,11 @@ def _can_block_ips(user: User) -> bool:
     return user.role.lower() in ("admin", "analyst", "analista")
 
 
+def is_whitelisted(ioc: IOC | None) -> bool:
+    """Lista blanca: por estado o por etiqueta. Estas IP no se bloquean ni a mano ni de forma automática."""
+    return ioc is not None and (ioc.status == "whitelist" or any("whitelist" in (t or "").lower() for t in (ioc.tags or [])))
+
+
 async def _build_blocked_cdb(db: AsyncSession) -> str:
     """Contenido de la lista CDB 'blocked-ips' desde los IOC bloqueados (formato key:value).
 
@@ -55,7 +60,7 @@ async def _apply_ip_block(db: AsyncSession, ip: str) -> dict[str, Any]:
         cdb_ok = int(cdb_res.get("error", 1)) == 0
         detail["cdb"] = cdb_res
     except Exception as e:
-        detail["cdb_error"] = str(e)
+        detail["cdb_error"] = str(e) or type(e).__name__
         logger.warning("Block — CDB upload falló para %s: %s", ip, e)
     try:
         ar_res = await wazuh.run_firewall_drop(ip)
@@ -63,7 +68,7 @@ async def _apply_ip_block(db: AsyncSession, ip: str) -> dict[str, Any]:
         ar_ok = int(ar_res.get("error", 1)) == 0 and not ar_skipped
         detail["active_response"] = ar_res
     except Exception as e:
-        detail["ar_error"] = str(e)
+        detail["ar_error"] = str(e) or type(e).__name__
         logger.warning("Block — firewall-drop falló para %s: %s", ip, e)
 
     return {"cdb_ok": cdb_ok, "ar_ok": ar_ok, "ar_skipped": ar_skipped, "detail": detail}

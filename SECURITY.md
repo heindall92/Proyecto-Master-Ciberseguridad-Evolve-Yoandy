@@ -73,6 +73,12 @@ Se repite con `bash scripts/security_audit.sh` y, desde el 01/10/2026, automáti
 
 **`esbuild` (resuelto):** la versión que traía Vite 6 estaba compilada con Go 1.23 (22 avisos). Se migró a Vite 7.3.6 y `@vitejs/plugin-react` 5, que usan `esbuild` 0.28; la consola se verificó en escritorio y móvil.
 
+**Revisión del 23/12/2026:** la auditoría automática llevaba en rojo desde el 15/12/2026. `pip-audit` y `npm audit` vuelven a dar **0**.
+
+- **Vite 7.3.8**: corrige una ejecución remota de código en el servidor de desarrollo, el que sirve la consola en el `docker-compose.yml` por defecto. **Reconstruye cualquier instalación en marcha**: `docker compose --profile labs up -d --build`.
+- **37 paquetes de Python que nadie importaba**, eliminados (entre ellos Pillow y filelock, que tenían avisos): el backend pasa de 81 a 45 dependencias.
+- `plist`, `semver` y `minimatch` fijados a versiones corregidas mediante `overrides`.
+
 ### Cambios de cadena de suministro aplicados
 
 - **PyMuPDF eliminado**: no se usaba y su licencia AGPL-3.0 es incompatible con la GPLv2 del proyecto.

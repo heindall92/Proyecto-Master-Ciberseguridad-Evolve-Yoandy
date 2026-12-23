@@ -51,22 +51,16 @@ async def _alerts_section(start: datetime, end: datetime, limitations: list[str]
         "track_total_hits": True,
         "query": _period_query(start, end),
         "aggs": {
-            "critical": {"filter": {"range": {"rule.level": {"gte": 12}}}},
-            "high": {"filter": {"range": {"rule.level": {"gte": 9, "lt": 12}}}},
-            "medium": {"filter": {"range": {"rule.level": {"gte": 5, "lt": 9}}}},
-            "low": {"filter": {"range": {"rule.level": {"lt": 5}}}},
+            **osc.severity_aggs(),
             "per_day": {"date_histogram": {"field": "@timestamp", "calendar_interval": "1d", "min_doc_count": 0}},
             "agents": {"cardinality": {"field": "agent.id"}},
             "top_agents": {"terms": {"field": "agent.name", "size": 5}, "aggs": {"ip": {"terms": {"field": "agent.ip", "size": 1}}}},
             "top_rules": {"terms": {"field": "rule.id", "size": 10},
                           "aggs": {"d": {"terms": {"field": "rule.description", "size": 1}}, "lvl": {"max": {"field": "rule.level"}}}},
-            "ip_wazuh": {"terms": {"field": "data.srcip", "size": 10}},
-            "ip_cowrie": {"terms": {"field": "data.src_ip", "size": 10}},
-            "countries": {"terms": {"field": "GeoLocation.country_name", "size": 10}},
+            "ip_wazuh": {"terms": {"field": "data.srcip", "size": 500}},
+            "ip_cowrie": {"terms": {"field": "data.src_ip", "size": 500}},
             "tactics": {"terms": {"field": "rule.mitre.tactic", "size": 20}},
-            "techniques": {"terms": {"field": "rule.mitre.id", "size": 30},
-                           "aggs": {"name": {"terms": {"field": "rule.mitre.technique", "size": 1}},
-                                    "tactic": {"terms": {"field": "rule.mitre.tactic", "size": 3}}}},
+            **osc.mitre_aggs(30),
         },
     }
     resp = await osc._search(body)
@@ -79,6 +73,14 @@ async def _alerts_section(start: datetime, end: datetime, limitations: list[str]
         for b in _buckets(aggs, name):
             if str(b["key"]).strip().lower() not in {"", "n/a", "unknown", "-"}:
                 attackers[b["key"]] = attackers.get(b["key"], 0) + b["doc_count"]
+    # Por IP y no por GeoLocation: Wazuh solo rellena ese campo con data.srcip, no con las IP de Cowrie
+    countries: dict[str, int] = {}
+    for ip, geo in (await osc.geolocate(list(attackers))).items():
+        countries[geo.get("country_name", "")] = countries.get(geo.get("country_name", ""), 0) + attackers[ip]
+    countries.pop("", None)
+    techniques = osc.mitre_rows(aggs)
+    from app.grc_builder import tactics_by_technique  # aquí dentro: grc_builder importa este módulo
+    official = await tactics_by_technique() if any(not t["tactics"] for t in techniques) else {}
     return {
         "available": True,
         "total": resp.get("hits", {}).get("total", {}).get("value", 0),
@@ -93,13 +95,12 @@ async def _alerts_section(start: datetime, end: datetime, limitations: list[str]
             for b in _buckets(aggs, "top_rules")
         ],
         "top_attackers": [{"ip": ip, "count": n} for ip, n in sorted(attackers.items(), key=lambda x: -x[1])[:10]],
-        "countries": [{"country": b["key"], "count": b["doc_count"]} for b in _buckets(aggs, "countries")],
+        "countries": [{"country": c, "count": n} for c, n in sorted(countries.items(), key=lambda x: -x[1])[:10]],
         "mitre_tactics": [{"tactic": b["key"], "count": b["doc_count"]} for b in _buckets(aggs, "tactics")],
         "mitre_techniques": [
-            {"id": b["key"], "count": b["doc_count"],
-             "name": (_buckets(b, "name") or [{"key": ""}])[0]["key"],
-             "tactics": [t["key"] for t in _buckets(b, "tactic")]}
-            for b in _buckets(aggs, "techniques")
+            {"id": t["technique_id"], "count": t["count"], "name": t["technique"],
+             "tactics": t["tactics"] or official.get(t["technique_id"].split(".")[0], [])}
+            for t in techniques
         ],
     }
 

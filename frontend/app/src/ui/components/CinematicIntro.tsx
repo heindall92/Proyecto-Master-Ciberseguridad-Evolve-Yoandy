@@ -49,10 +49,10 @@ const AnimatedWord = ({ word, sz, clr, dots, reveal }: { word: string, sz: numbe
 };
 
 const BOOT = [
-    {t:'VALHALLA_OS v4.9.5 // BOOT SEQUENCE',c:''},
+    {t:'VALHALLA_OS // BOOT SEQUENCE',c:''},
     {t:'━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━',c:'c-b-dim'},
     {t:'> KERNEL_MODULES ........... [OK]',c:'c-b-ok'},
-    {t:'> WAZUH_AGENT 4.9.5 ........ [ACTIVE]',c:'c-b-ok'},
+    {t:'> WAZUH_AGENT 4.9.2 ........ [ACTIVE]',c:'c-b-ok'},
     {t:'> THREAT_INTEL ENGINE ...... [LOADED]',c:'c-b-ok'},
     {t:'> HONEYPOT_LAYER SSH/TEL ... [ARMED]',c:'c-b-ok'},
     {t:'> BLUE_TEAM PROTOCOLS ...... [ACTIVE]',c:'c-b-ok'},
@@ -62,10 +62,11 @@ const BOOT = [
 ];
 
 interface Props {
+  lang: "es" | "en";
   onComplete: () => void;
 }
 
-export default function CinematicIntro({ onComplete }: Props) {
+export default function CinematicIntro({ onComplete, lang }: Props) {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const grainRef = useRef<HTMLDivElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
@@ -190,6 +191,12 @@ export default function CinematicIntro({ onComplete }: Props) {
         };
     }, [windowSize]);
 
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onComplete(); };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [onComplete]);
+
     // Sequence orchestrator
     useEffect(() => {
         let mounted = true;
@@ -298,7 +305,7 @@ export default function CinematicIntro({ onComplete }: Props) {
                 </div>
                 <div id="c-tag" style={{ opacity: tagOpacity, letterSpacing: '0.4em', marginTop: '15px' }}>
                     <span className="hyperframe-bracket">[</span> 
-                    PLATAFORMA DE MONITORIZACIÓN Y RESPUESTA TÁCTICA CON IA 
+                    {lang === "es" ? "PLATAFORMA DE MONITORIZACIÓN Y RESPUESTA TÁCTICA CON IA" : "TACTICAL AI MONITORING AND RESPONSE PLATFORM"} 
                     <span className="hyperframe-bracket">]</span>
                 </div>
                     <div className="hyperframe-border-bottom">
@@ -310,6 +317,7 @@ export default function CinematicIntro({ onComplete }: Props) {
 
             <div id="c-lf" style={{ opacity: flareOpacity, transition: flareOpacity ? 'opacity .35s ease' : 'opacity .9s ease' }} />
             <div id="c-fl" style={{ opacity: flashOpacity, transition: flashOpacity ? 'none' : 'opacity .38s ease' }} />
+            <button type="button" className="cinematic-skip" onClick={onComplete}>{lang === "es" ? "Saltar" : "Skip"}</button>
             <div id="c-fd" style={{ opacity: fadeState }} />
             
             <svg style={{ position: 'absolute', width: 0, height: 0, overflow: 'hidden' }}>

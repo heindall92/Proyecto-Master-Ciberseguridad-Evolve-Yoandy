@@ -1,0 +1,94 @@
+# ═══════════════════════════════════════════════════════════════════════
+# Valhalla SOC — Demo pública
+#
+# Compila la consola con ataques de ejemplo ya grabados (scripts/demo), la recorre en un
+# navegador real y, en main, la publica en GitHub Pages:
+#   https://heindall92.github.io/Proyecto-Master-Ciberseguridad-Evolve-Yoandy/
+#
+# Para publicar hay que elegir una vez «GitHub Actions» en Settings → Pages → Source.
+# Mientras no se haga, la publicación se omite con un aviso y el resto se comprueba igual.
+# ═══════════════════════════════════════════════════════════════════════
+name: Demo
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths: ["frontend/**", "scripts/demo/**", ".github/workflows/demo.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  probar:
+    name: Demo · build y navegador real
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      pages: ${{ steps.pages.outputs.activo }}
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Compilar la demo
+        run: npm run build:demo
+      - name: Instalar el navegador de pruebas
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" --no-audit --no-fund playwright@1.63.0
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Recorrer la consola (escritorio y móvil, claro y oscuro, español e inglés)
+        run: PW_MODULE="$RUNNER_TEMP/pw/node_modules/playwright" node ../scripts/demo/probar.mjs "$RUNNER_TEMP/capturas"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: demo-capturas
+          path: ${{ runner.temp }}/capturas
+          if-no-files-found: ignore
+      - name: ¿Está activado GitHub Pages?
+        id: pages
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2>/dev/null)" = "workflow" ]; then
+            echo "activo=si" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Demo sin publicar: elige «GitHub Actions» en Settings → Pages → Source y vuelve a lanzar este flujo."
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.pages.outputs.activo == 'si'
+        with:
+          path: frontend/app/dist-demo
+
+  publicar:
+    name: Demo · publicar
+    needs: probar
+    if: needs.probar.outputs.pages == 'si'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.despliegue.outputs.page_url }}
+    steps:
+      - id: despliegue
+        uses: actions/deploy-pages@v4

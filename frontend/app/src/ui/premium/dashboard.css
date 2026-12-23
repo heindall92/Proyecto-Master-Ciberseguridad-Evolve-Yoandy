@@ -59,6 +59,8 @@ button.vx-kpi:hover { border-color: color-mix(in srgb, var(--tone) 45%, var(--li
 .vx-kpi__value { position: relative; z-index: 1; font: 700 30px/1 var(--sans); color: var(--text-bright); font-variant-numeric: tabular-nums; letter-spacing: 0.5px; }
 .vx-kpi__sub { position: relative; z-index: 1; font: 500 10px var(--mono); color: var(--text-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vx-kpi .vx-spark { position: absolute; left: 0; right: 0; bottom: 0; height: 34%; width: 100%; opacity: 0.7; }
+/* La gráfica va a la derecha de la cifra: debajo tapaba el texto de la tarjeta */
+.vx-kpi__value ~ .vx-spark, .vx-kpi > .vx-spark { left: auto; right: 14px; bottom: auto; top: 42%; width: 42%; height: 26%; }
 
 .vx-spark__area { fill: color-mix(in srgb, var(--tone, var(--signal)) 14%, transparent); stroke: none; }
 .vx-spark__line { fill: none; stroke: var(--tone, var(--signal)); stroke-width: 1.5; }
@@ -163,8 +165,8 @@ body[data-theme="light"] .vx-sev--info { --sev: #0b6f94; }
 .vx-mini-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
 /* Barras de severidad */
-.vx-bars { padding: 14px 16px; display: flex; flex-direction: column; justify-content: space-evenly; gap: 12px; height: 100%; }
-.vx-bar__top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; font: 600 11px var(--mono); color: var(--text-dim); }
+.vx-bars { padding: 8px 16px; display: flex; flex-direction: column; justify-content: space-evenly; gap: 6px; height: 100%; }
+.vx-bar__top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 3px; font: 600 11px var(--mono); color: var(--text-dim); }
 .vx-bar__top b { font: 700 13px var(--mono); color: var(--text-bright); }
 .vx-bar__top small { color: var(--text-faint); margin-left: 6px; }
 .vx-bar__track { height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--text) 8%, transparent); overflow: hidden; }
@@ -220,10 +222,14 @@ body[data-theme="light"] .vx-sev--info { --sev: #0b6f94; }
 
 /* Móvil: botones de la tabla y de la cabecera solo con icono (conservan su title) */
 @container (max-width: 440px) {
-  .vx-overview .vx-table__head, .vx-overview .vx-table__row { grid-template-columns: 62px minmax(0, 1fr) 70px; gap: 0 8px; padding: 0 10px; }
+  .vx-overview .vx-table__head, .vx-overview .vx-table__row { grid-template-columns: 80px minmax(0, 1fr) 70px; gap: 0 8px; padding: 0 10px; }
   .vx-overview .vx-actions { gap: 4px; }
   .vx-overview .vx-actions .vx-mini-btn, .vx-overview .vx-card__tools .vx-mini-btn, .vx-overview .vx-actions .vx-hold, .vx-overview .vx-actions .vx-hold span { font-size: 0; gap: 0; padding: 0 7px; letter-spacing: 0; }
   .vx-overview .vx-card__meta { display: none; }
   .vx-overview .vx-card__tools { gap: 4px; }
 }
 .vx-kpi__unit { margin-left: 4px; font: 600 15px var(--sans); color: var(--text-dim); letter-spacing: 0; }
+
+/* Aviso de SIEM sin conexión */
+.vx-down { display: flex; align-items: center; gap: 10px; margin: 0 12px 4px; padding: 10px 14px; border-radius: 10px; font-size: 14px; line-height: 1.4; color: var(--text-bright); background: color-mix(in srgb, var(--danger) 12%, transparent); border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent); }
+.vx-down svg { flex: none; color: var(--danger); }

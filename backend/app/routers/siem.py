@@ -25,8 +25,8 @@ from app.ollama_client import analyze_alert
 from app.rag import build_knowledge
 from app.realtime import manager
 from app.schemas import MonitorOut, MonitorUpdate, TriageRequest
-from app.security import InputValidator
-from app.services.firewall import _apply_ip_block
+from app.security import InputValidator, webhook_token_ok
+from app.services.firewall import _apply_ip_block, _can_block_ips, is_whitelisted
 from app.services.incidents import SEVERITY_RANK, _monitor_matches, _sync_wazuh_alerts_to_tickets
 from app.services.runtime_settings import AI_LEVEL_THRESHOLDS, _get_setting
 from app.services.tasks import _spawn
@@ -43,8 +43,7 @@ def _verify_webhook_auth(request: Request, body: bytes) -> None:
         logger.error("WEBHOOK_SECRET no configurado — rechazando webhook")
         raise HTTPException(503, "Webhook no configurado")
     secret = settings.webhook_secret.encode()
-    token = request.headers.get("X-Valhalla-Webhook-Token") or request.headers.get("X-Wazuh-Integration-Key")
-    if token and secrets.compare_digest(token, settings.webhook_secret):
+    if webhook_token_ok(request.headers):
         return
     sig_header = (request.headers.get("X-Valhalla-Signature") or "").strip()
     if sig_header and body:
@@ -108,23 +107,27 @@ async def agent_vulnerabilities(agent_id: str = _AGENT_ID, _=Depends(get_current
     return await osc.get_agent_vulnerabilities(agent_id)
 
 
+_HOURS = Query(24, ge=1, le=720)
+_INTERVAL = Query("1h", pattern=r"^[1-9]\d{0,2}[mhd]$")
+
+
 @router.get("/api/wazuh/recent-alerts")
-async def recent_alerts(limit: int = 50, hours: int = 24, _=Depends(get_current_user)):
+async def recent_alerts(limit: int = Query(50, ge=1, le=500), hours: int = _HOURS, _=Depends(get_current_user)):
     return await osc.get_recent_alerts(limit, hours)
 
 
 @router.get("/api/wazuh/top-attackers")
-async def top_attackers(limit: int = 10, hours: int = 24, _=Depends(get_current_user)):
+async def top_attackers(limit: int = Query(10, ge=1, le=100), hours: int = _HOURS, _=Depends(get_current_user)):
     return await osc.get_top_attackers(limit, hours)
 
 
 @router.get("/api/wazuh/alert-volume")
-async def alert_volume(hours: int = 24, interval: str = "1h", _=Depends(get_current_user)):
+async def alert_volume(hours: int = _HOURS, interval: str = _INTERVAL, _=Depends(get_current_user)):
     return await osc.get_alert_volume(hours, interval)
 
 
 @router.get("/api/wazuh/mitre")
-async def mitre_coverage(hours: int = 168, _=Depends(get_current_user)):
+async def mitre_coverage(hours: int = Query(168, ge=1, le=720), _=Depends(get_current_user)):
     return await osc.get_mitre_coverage(hours)
 
 
@@ -148,17 +151,17 @@ async def honeypot_session_events(session_id: str = Path(..., pattern=r"^[a-f0-9
 
 
 @router.get("/api/wazuh/cowrie-stats")
-async def cowrie_stats(hours: int = 24, _=Depends(get_current_user)):
+async def cowrie_stats(hours: int = _HOURS, _=Depends(get_current_user)):
     return await osc.get_cowrie_stats(hours)
 
 
 @router.get("/api/wazuh/cowrie-sessions")
-async def cowrie_sessions(limit: int = 100, hours: int = 24, _=Depends(get_current_user)):
+async def cowrie_sessions(limit: int = Query(100, ge=1, le=500), hours: int = _HOURS, _=Depends(get_current_user)):
     return await osc.get_cowrie_sessions(limit, hours)
 
 
 @router.get("/api/wazuh/cowrie-timeline")
-async def cowrie_timeline(hours: int = 24, interval: str = "1h", _=Depends(get_current_user)):
+async def cowrie_timeline(hours: int = _HOURS, interval: str = _INTERVAL, _=Depends(get_current_user)):
     return await osc.get_cowrie_timeline(hours, interval)
 
 
@@ -233,7 +236,7 @@ async def wazuh_services(_=Depends(get_current_user)):
 
 
 @router.get("/api/threat-map")
-async def threat_map(hours: int = 24, _=Depends(get_current_user)):
+async def threat_map(hours: int = _HOURS, _=Depends(get_current_user)):
     return await get_threat_map_data(hours)
 
 
@@ -259,13 +262,26 @@ async def triage_analyze(request: Request, req: TriageRequest, db: AsyncSession 
 
 
 @router.get("/api/wazuh/sync-alerts")
-async def sync_alerts_manual(hours: int = 1, _=Depends(get_current_user)):
+async def sync_alerts_manual(hours: int = Query(1, ge=1, le=168), current: User = Depends(get_current_user)):
+    # Crea incidentes: antes podía lanzarlo cualquier sesión, también la de un lector
+    if not _can_block_ips(current):
+        raise HTTPException(403, "Solo admin o analista puede sincronizar alertas")
     return await _sync_wazuh_alerts_to_tickets(hours=hours)
 
 
 @router.get("/api/dashboard")
-async def get_dashboard(db: AsyncSession = Depends(get_db), _=Depends(get_current_user)):
-    wazuh_stats = await osc.get_dashboard_stats(24)
+async def get_dashboard(hours: int = _HOURS, db: AsyncSession = Depends(get_db), _=Depends(get_current_user)):
+    """Cifras de la ventana pedida. (Antes ignoraba `hours`: 1 h, 24 h y 7 d daban lo mismo.)
+
+    Con el indexador caído, las métricas del SIEM van a null y el estado pasa a «degraded»:
+    los incidentes siguen disponibles y nadie confunde un SOC ciego con uno tranquilo.
+    """
+    try:
+        wazuh_stats = await osc.get_dashboard_stats(hours)
+        siem_available = True
+    except osc.IndexerUnavailable:
+        wazuh_stats = dict.fromkeys(("total_alerts_24h", "critical_alerts", "high_alerts", "unique_agents", "unique_attackers", "by_severity"))
+        siem_available = False
     tickets_open = (
         await db.execute(
             select(func.count(Ticket.id)).where(
@@ -277,12 +293,14 @@ async def get_dashboard(db: AsyncSession = Depends(get_db), _=Depends(get_curren
 
     return {
         "metrics": {
-            "alerts": wazuh_stats.get("total_alerts_24h", 0),
+            "alerts": wazuh_stats.get("total_alerts_24h"),
             "tickets_open": tickets_open,
             "tickets_total": tickets_total,
             **wazuh_stats,
         },
-        "status": "operational",
+        "hours": hours,
+        "siem_available": siem_available,
+        "status": "operational" if siem_available else "degraded",
     }
 
 
@@ -334,7 +352,7 @@ async def update_monitor_ep(
 
 # FORENSICS
 @router.get("/api/forensics/attack-path/{ip}")
-async def attack_path(ip: str, hours: int = 48, _=Depends(get_current_user)):
+async def attack_path(ip: str, hours: int = Query(48, ge=1, le=720), _=Depends(get_current_user)):
     """Timeline detallada de un atacante."""
     return await osc.get_attack_path(ip, hours)
 
@@ -358,11 +376,7 @@ async def wazuh_webhook(request: Request, db: AsyncSession = Depends(get_db)):
     source_ip = alert.get("data", {}).get("srcip") or alert.get("data", {}).get("src_ip") or alert.get("srcip", "N/A")
     agent_name = alert.get("agent", {}).get("name") or "Manager"
     
-    # Map Wazuh level to Valhalla severity
-    if level >= 12: severity = "critical"
-    elif level >= 9: severity = "high"
-    elif level >= 5: severity = "medium"
-    else: severity = "low"
+    severity = osc.severity_for(level)
 
     # ── CO-PILOTO IA (Fase 3): triage estructurado con barreras ──
     # Hacemos el triage SÍNCRONO solo cuando hay que tomar una decisión (ticket/bloqueo);
@@ -433,7 +447,7 @@ async def wazuh_webhook(request: Request, db: AsyncSession = Depends(get_db)):
         try:
             ip = InputValidator.validate_ip(source_ip)
             wl = (await db.execute(select(IOC).where(IOC.value == ip))).scalar_one_or_none()
-            if wl and any("whitelist" in (t or "").lower() for t in (wl.tags or [])):
+            if is_whitelisted(wl):
                 block_reason = "omitido: IP en whitelist"
             else:
                 r = await _apply_ip_block(db, ip)
@@ -547,21 +561,18 @@ async def soc_metrics(db: AsyncSession = Depends(get_db), current: User = Depend
         "techniques_seen": sorted(seen_base),
         "techniques_covered": ruleset["techniques_covered"] if ruleset else None,
         "techniques_total": ruleset["techniques_total"] if ruleset else None,
-        "alerts_24h": stats.get("total_alerts_24h", stats.get("total_alerts", 0)),
+        "alerts_24h": stats.get("total_alerts_24h"),  # null si el indexador no responde
         "generated_at": now.isoformat(),
     }
 
 
 @router.get("/api/mitre/navigator-layer")
-async def mitre_navigator_layer(hours: int = 168, current: User = Depends(get_current_user)):
+async def mitre_navigator_layer(hours: int = Query(168, ge=1, le=720), current: User = Depends(get_current_user)):
     """Capa JSON para MITRE ATT&CK Navigator generada desde alertas reales (heat por frecuencia)."""
-    try:
-        cov = await osc.get_mitre_coverage(hours)
-    except Exception:
-        cov = []
+    cov = await osc.get_mitre_coverage(hours)
     techniques = [
         {"techniqueID": c["technique_id"], "score": c["count"], "enabled": True,
-         "comment": f"{c['count']} eventos · {c.get('tactic','')}"}
+         "comment": f"{c['count']} eventos · {c['technique']}"}
         for c in cov if c.get("technique_id")
     ]
     max_score = max([t["score"] for t in techniques], default=1)

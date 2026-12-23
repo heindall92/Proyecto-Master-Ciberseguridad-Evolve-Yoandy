@@ -1,6 +1,6 @@
 # Avisos de terceros
 
-Valhalla SOC se distribuye bajo **GPLv2** (ver [LICENSE](LICENSE)). Incluye o usa los componentes de terceros listados aquí, cada uno bajo su propia licencia. Inventario generado el 26/09/2026 con `pip-licenses` (backend) y `license-checker --production` (consola); se regenera con cada cambio de dependencias.
+Valhalla SOC se distribuye bajo **GPLv2** (ver [LICENSE](LICENSE)). Incluye o usa los componentes de terceros listados aquí, cada uno bajo su propia licencia. Inventario generado el 23/12/2026 con `pip-licenses` (backend) y `license-checker --production` (consola); se regenera con cada cambio de dependencias.
 
 ## Revisión de compatibilidad
 
@@ -23,90 +23,54 @@ Valhalla SOC se distribuye bajo **GPLv2** (ver [LICENSE](LICENSE)). Incluye o us
 | Teselas de Esri | Fondo del mapa de ataques | Términos de uso de Esri (atribución visible en el mapa) |
 | Lucide | Iconos de la consola y del README | ISC |
 
-## Backend (Python) — 81 paquetes
+## Backend (Python) — 45 paquetes
 
 | Paquete | Versión | Licencia | Proyecto |
 |---|---|---|---|
-| aiofiles | 25.1.0 | Apache Software License | https://github.com/Tinche/aiofiles |
 | aiosqlite | 0.22.1 | MIT License | https://aiosqlite.omnilib.dev |
 | annotated-doc | 0.0.4 | MIT | https://github.com/fastapi/annotated-doc |
 | annotated-types | 0.7.0 | MIT License | https://github.com/annotated-types/annotated-types |
 | anyio | 4.14.2 | MIT | https://anyio.readthedocs.io/en/stable/versionhistory.html |
 | bcrypt | 5.0.0 | Apache Software License | https://github.com/pyca/bcrypt/ |
-| blinker | 1.9.0 | MIT License | https://github.com/pallets-eco/blinker/ |
-| boolean.py | 5.0 | BSD-2-Clause | https://github.com/bastikr/boolean.py |
-| CacheControl | 0.14.4 | Apache-2.0 | https://pypi.org/project/CacheControl/ |
-| certifi | 2026.2.25 | Mozilla Public License 2.0 (MPL 2.0) | https://github.com/certifi/python-certifi |
+| certifi | 2026.10.19 | MPL-2.0 | https://github.com/certifi/python-certifi |
 | cffi | 2.0.0 | MIT | https://cffi.readthedocs.io/en/latest/whatsnew.html |
-| charset-normalizer | 3.4.7 | MIT | https://github.com/jawah/charset_normalizer/blob/master/CHANGELOG.md |
 | click | 8.3.3 | BSD-3-Clause | https://github.com/pallets/click/ |
-| colorama | 0.4.6 | BSD License | https://github.com/tartley/colorama |
 | cryptography | 50.0.0 | Apache-2.0 OR BSD-3-Clause | https://github.com/pyca/cryptography |
-| cyclonedx-python-lib | 11.7.0 | Apache Software License | https://github.com/CycloneDX/cyclonedx-python-lib/#readme |
-| defusedxml | 0.7.1 | Python Software Foundation License | https://github.com/tiran/defusedxml |
-| Deprecated | 1.3.1 | MIT License | https://github.com/laurent-laporte-pro/deprecated |
+| Deprecated | 1.3.1 | MIT | https://github.com/laurent-laporte-pro/deprecated |
 | fastapi | 0.136.0 | MIT | https://github.com/fastapi/fastapi |
-| filelock | 3.29.0 | MIT | https://github.com/tox-dev/py-filelock |
-| Flask | 3.1.3 | BSD-3-Clause | https://github.com/pallets/flask/ |
-| flask-cors | 6.0.2 | MIT | https://corydolphin.github.io/flask-cors/ |
 | greenlet | 3.4.0 | MIT AND PSF-2.0 | https://greenlet.readthedocs.io |
-| h11 | 0.16.0 | MIT License | https://github.com/python-hyper/h11 |
+| h11 | 0.16.0 | MIT | https://github.com/python-hyper/h11 |
 | httpcore | 1.0.9 | BSD-3-Clause | https://www.encode.io/httpcore/ |
 | httptools | 0.7.1 | MIT | https://github.com/MagicStack/httptools |
 | httpx | 0.28.1 | BSD License | https://github.com/encode/httpx |
 | idna | 3.15 | BSD-3-Clause | https://github.com/kjd/idna |
 | iniconfig | 2.3.0 | MIT | https://github.com/pytest-dev/iniconfig |
-| itsdangerous | 2.2.0 | BSD License | https://github.com/pallets/itsdangerous/ |
-| Jinja2 | 3.1.6 | BSD License | https://github.com/pallets/jinja/ |
-| license-expression | 30.4.4 | Apache-2.0 | https://github.com/aboutcode-org/license-expression |
 | limits | 5.8.0 | MIT | https://limits.readthedocs.org |
-| markdown-it-py | 4.0.0 | MIT License | https://github.com/executablebooks/markdown-it-py |
-| MarkupSafe | 3.0.3 | BSD-3-Clause | https://github.com/pallets/markupsafe/ |
-| mdurl | 0.1.2 | MIT License | https://github.com/executablebooks/mdurl |
-| msgpack | 1.2.1 | Apache-2.0 | https://msgpack.org/ |
-| packageurl-python | 0.17.6 | MIT License | https://github.com/package-url/packageurl-python |
 | packaging | 26.1 | Apache-2.0 OR BSD-2-Clause | https://github.com/pypa/packaging |
-| passlib | 1.7.4 | BSD | https://passlib.readthedocs.io |
-| pillow | 12.3.0 | MIT-CMU | https://python-pillow.github.io |
-| pip-api | 0.0.34 | Apache Software License | http://github.com/di/pip-api |
-| pip-requirements-parser | 32.0.1 | MIT | https://github.com/nexB/pip-requirements-parser |
-| pip_audit | 2.10.0 | Apache Software License | https://pypi.org/project/pip-audit/ |
-| platformdirs | 4.9.6 | MIT | https://github.com/tox-dev/platformdirs |
-| pluggy | 1.6.0 | MIT License | UNKNOWN |
+| pluggy | 1.6.0 | MIT | https://pypi.org/project/pluggy/ |
 | psycopg | 3.3.3 | LGPL-3.0-only | https://psycopg.org/ |
 | psycopg-binary | 3.3.3 | LGPL-3.0-only | https://psycopg.org/ |
-| py-serializable | 2.1.0 | Apache Software License | https://github.com/madpah/serializable#readme |
 | pycparser | 3.0 | BSD-3-Clause | https://github.com/eliben/pycparser |
 | pydantic | 2.13.2 | MIT | https://github.com/pydantic/pydantic |
 | pydantic-settings | 2.14.2 | MIT | https://github.com/pydantic/pydantic-settings |
 | pydantic_core | 2.46.2 | MIT | https://github.com/pydantic |
 | Pygments | 2.20.0 | BSD-2-Clause | https://pygments.org |
 | PyJWT | 2.15.1 | MIT | https://github.com/jpadilla/pyjwt |
-| pyparsing | 3.3.2 | MIT | https://github.com/pyparsing/pyparsing/ |
 | pytest | 9.0.3 | MIT | https://docs.pytest.org/en/latest/ |
 | pytest-asyncio | 1.3.0 | Apache-2.0 | https://github.com/pytest-dev/pytest-asyncio |
 | python-dotenv | 1.2.2 | BSD-3-Clause | https://github.com/theskumar/python-dotenv |
-| python-frontmatter | 1.1.0 | MIT License | https://github.com/eyeseast/python-frontmatter |
-| python-json-logger | 4.1.0 | BSD-2-Clause | https://nhairs.github.io/python-json-logger |
-| python-magic | 0.4.27 | MIT License | http://github.com/ahupp/python-magic |
+| python-magic | 0.4.27 | MIT | http://github.com/ahupp/python-magic |
 | python-multipart | 0.0.31 | Apache-2.0 | https://github.com/Kludex/python-multipart |
-| PyYAML | 6.0.3 | MIT License | https://pyyaml.org/ |
-| requests | 2.33.1 | Apache Software License | https://github.com/psf/requests |
-| rich | 15.0.0 | MIT License | https://github.com/Textualize/rich |
-| slowapi | 0.1.9 | MIT License | https://github.com/laurents/slowapi |
-| sortedcontainers | 2.4.0 | Apache Software License | http://www.grantjenks.com/docs/sortedcontainers/ |
+| PyYAML | 6.0.3 | MIT | https://pyyaml.org/ |
+| slowapi | 0.1.9 | MIT | https://github.com/laurents/slowapi |
 | SQLAlchemy | 2.0.49 | MIT | https://www.sqlalchemy.org |
 | starlette | 1.3.1 | BSD-3-Clause | https://github.com/Kludex/starlette |
 | structlog | 25.5.0 | MIT OR Apache-2.0 | https://github.com/hynek/structlog/blob/main/CHANGELOG.md |
-| tomli_w | 1.2.0 | MIT License | https://github.com/hukkin/tomli-w |
 | typing-inspection | 0.4.2 | MIT | https://github.com/pydantic/typing-inspection |
 | typing_extensions | 4.15.0 | PSF-2.0 | https://github.com/python/typing_extensions |
-| tzdata | 2026.1 | Apache-2.0 | https://github.com/python/tzdata |
-| urllib3 | 2.8.0 | MIT | https://github.com/urllib3/urllib3/blob/main/CHANGES.rst |
 | uvicorn | 0.44.0 | BSD-3-Clause | https://uvicorn.dev/ |
-| watchfiles | 1.1.1 | MIT License | https://github.com/samuelcolvin/watchfiles |
+| watchfiles | 1.1.1 | MIT | https://github.com/samuelcolvin/watchfiles |
 | websockets | 16.0 | BSD-3-Clause | https://github.com/python-websockets/websockets |
-| Werkzeug | 3.1.8 | BSD-3-Clause | https://github.com/pallets/werkzeug/ |
 | wrapt | 2.1.2 | BSD-2-Clause | https://github.com/GrahamDumpleton/wrapt |
 
 ## Consola (npm, dependencias de producción) — 136 paquetes
@@ -124,25 +88,25 @@ Valhalla SOC se distribuye bajo **GPLv2** (ver [LICENSE](LICENSE)). Incluye o us
 | @babel/template@7.29.7 | MIT | https://github.com/babel/babel |
 | @babel/traverse@7.29.8 | MIT | https://github.com/babel/babel |
 | @babel/types@7.29.8 | MIT | https://github.com/babel/babel |
-| @emotion/babel-plugin@11.13.5 | MIT | https://github.com/emotion-js/emotion/tree/main/packages/babel-plugin |
-| @emotion/cache@11.14.0 | MIT | https://github.com/emotion-js/emotion/tree/main/packages/cache |
-| @emotion/hash@0.9.2 | MIT | https://github.com/emotion-js/emotion/tree/main/packages/hash |
-| @emotion/is-prop-valid@1.4.0 | MIT | https://github.com/emotion-js/emotion/tree/main/packages/is-prop-valid |
-| @emotion/memoize@0.9.0 | MIT | https://github.com/emotion-js/emotion/tree/main/packages/memoize |
-| @emotion/react@11.14.0 | MIT | https://github.com/emotion-js/emotion/tree/main/packages/react |
-| @emotion/serialize@1.3.3 | MIT | https://github.com/emotion-js/emotion/tree/main/packages/serialize |
-| @emotion/sheet@1.4.0 | MIT | https://github.com/emotion-js/emotion/tree/main/packages/sheet |
-| @emotion/styled@11.14.1 | MIT | https://github.com/emotion-js/emotion/tree/main/packages/styled |
-| @emotion/unitless@0.10.0 | MIT | https://github.com/emotion-js/emotion/tree/main/packages/unitless |
-| @emotion/use-insertion-effect-with-fallbacks@1.2.0 | MIT | https://github.com/emotion-js/emotion/tree/main/packages/use-insertion-effect-with-fallbacks |
-| @emotion/utils@1.4.2 | MIT | https://github.com/emotion-js/emotion/tree/main/packages/utils |
-| @emotion/weak-memoize@0.4.0 | MIT | https://github.com/emotion-js/emotion/tree/main/packages/weak-memoize |
+| @emotion/babel-plugin@11.13.5 | MIT | https://github.com/emotion-js/emotion.git#main |
+| @emotion/cache@11.14.0 | MIT | https://github.com/emotion-js/emotion.git#main |
+| @emotion/hash@0.9.2 | MIT | https://github.com/emotion-js/emotion.git#main |
+| @emotion/is-prop-valid@1.4.0 | MIT | https://github.com/emotion-js/emotion.git#main |
+| @emotion/memoize@0.9.0 | MIT | https://github.com/emotion-js/emotion.git#main |
+| @emotion/react@11.14.0 | MIT | https://github.com/emotion-js/emotion.git#main |
+| @emotion/serialize@1.3.3 | MIT | https://github.com/emotion-js/emotion.git#main |
+| @emotion/sheet@1.4.0 | MIT | https://github.com/emotion-js/emotion.git#main |
+| @emotion/styled@11.14.1 | MIT | https://github.com/emotion-js/emotion.git#main |
+| @emotion/unitless@0.10.0 | MIT | https://github.com/emotion-js/emotion.git#main |
+| @emotion/use-insertion-effect-with-fallbacks@1.2.0 | MIT | https://github.com/emotion-js/emotion.git#main |
+| @emotion/utils@1.4.2 | MIT | https://github.com/emotion-js/emotion.git#main |
+| @emotion/weak-memoize@0.4.0 | MIT | https://github.com/emotion-js/emotion.git#main |
 | @fontsource/jetbrains-mono@5.3.0 | OFL-1.1 | https://github.com/fontsource/font-files |
 | @fontsource/rajdhani@5.3.0 | OFL-1.1 | https://github.com/fontsource/font-files |
 | @fontsource/share-tech-mono@5.3.0 | OFL-1.1 | https://github.com/fontsource/font-files |
 | @jridgewell/gen-mapping@0.3.13 | MIT | https://github.com/jridgewell/sourcemaps |
 | @jridgewell/resolve-uri@3.1.2 | MIT | https://github.com/jridgewell/resolve-uri |
-| @jridgewell/sourcemap-codec@1.5.5 | MIT | https://github.com/jridgewell/sourcemaps |
+| @jridgewell/sourcemap-codec@1.6.0 | MIT | https://github.com/jridgewell/sourcemaps |
 | @jridgewell/trace-mapping@0.3.31 | MIT | https://github.com/jridgewell/sourcemaps |
 | @mui/core-downloads-tracker@6.5.0 | MIT | https://github.com/mui/material-ui |
 | @mui/icons-material@6.5.0 | MIT | https://github.com/mui/material-ui |
@@ -179,7 +143,7 @@ Valhalla SOC se distribuye bajo **GPLv2** (ver [LICENSE](LICENSE)). Incluye o us
 | csstype@3.2.3 | MIT | https://github.com/frenic/csstype |
 | debug@4.4.3 | MIT | https://github.com/debug-js/debug |
 | dom-helpers@5.2.1 | MIT | https://github.com/react-bootstrap/dom-helpers |
-| dompurify@3.4.16 | (MPL-2.0 OR Apache-2.0) | https://github.com/cure53/DOMPurify |
+| dompurify@3.5.1 | (MPL-2.0 OR Apache-2.0) | https://github.com/cure53/DOMPurify |
 | error-ex@1.3.4 | MIT | https://github.com/qix-/node-error-ex |
 | es-errors@1.3.0 | MIT | https://github.com/ljharb/es-errors |
 | escape-string-regexp@4.0.0 | MIT | https://github.com/sindresorhus/escape-string-regexp |
@@ -225,20 +189,20 @@ Valhalla SOC se distribuye bajo **GPLv2** (ver [LICENSE](LICENSE)). Incluye o us
 | react-is@19.2.5 | MIT | https://github.com/facebook/react |
 | react-redux@9.2.0 | MIT | https://github.com/reduxjs/react-redux |
 | react-resizable@3.1.3 | MIT | https://github.com/react-grid-layout/react-resizable |
-| react-router-dom@7.18.4 | MIT | https://github.com/remix-run/react-router |
-| react-router@7.18.4 | MIT | https://github.com/remix-run/react-router |
+| react-router-dom@7.18.7 | MIT | https://github.com/remix-run/react-router |
+| react-router@7.18.7 | MIT | https://github.com/remix-run/react-router |
 | react-transition-group@4.4.5 | BSD-3-Clause | https://github.com/reactjs/react-transition-group |
 | react@19.2.5 | MIT | https://github.com/facebook/react |
 | redux-thunk@3.1.0 | MIT | https://github.com/reduxjs/redux-thunk |
 | redux@5.0.1 | MIT | https://github.com/reduxjs/redux |
-| regenerator-runtime@0.13.11 | MIT | https://github.com/facebook/regenerator/tree/main/packages/runtime |
+| regenerator-runtime@0.13.11 | MIT | https://github.com/facebook/regenerator.git#main |
 | reselect@5.1.1 | MIT | https://github.com/reduxjs/reselect |
 | resize-observer-polyfill@1.5.1 | MIT | https://github.com/que-etc/resize-observer-polyfill |
 | resolve-from@4.0.0 | MIT | https://github.com/sindresorhus/resolve-from |
 | resolve@1.22.12 | MIT | https://github.com/browserify/resolve |
 | rgbcolor@1.0.1 | MIT* | https://github.com/yetzt/node-rgbcolor |
 | scheduler@0.27.0 | MIT | https://github.com/facebook/react |
-| set-cookie-parser@2.7.2 | MIT | https://github.com/nfriedly/set-cookie-parser |
+| set-cookie-parser@2.7.3 | MIT | https://github.com/nfriedly/set-cookie-parser |
 | source-map@0.5.7 | BSD-3-Clause | https://github.com/mozilla/source-map |
 | stackblur-canvas@2.7.0 | MIT | https://github.com/flozz/StackBlur |
 | stylis@4.2.0 | MIT | https://github.com/thysultan/stylis.js |

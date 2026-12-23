@@ -69,6 +69,7 @@ sbom.json
 
 # ── Build outputs ────────────────────────────────────────────────────────────
 frontend/app/dist/
+frontend/app/dist-demo/
 frontend/dist_electron/
 dist/
 dist_electron/

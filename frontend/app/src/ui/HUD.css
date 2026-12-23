@@ -290,6 +290,7 @@ body[data-scan="on"]::after {
   font-size: 9px;
   letter-spacing: 0.5px;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 .topbar-stat__value {
   font-weight: 700;
@@ -345,10 +346,11 @@ body[data-scan="on"]::after {
 }
 .sidenav__label {
   font-size: 9px; letter-spacing: 2.5px;
-  color: var(--text-faint); padding: 10px 10px 4px;
+  color: var(--text-dim); padding: 6px 10px 0;
   text-transform: uppercase;
   white-space: nowrap;
   overflow: hidden;
+  flex: none; /* sin esto, con poca altura el menú la aplasta y no se lee */
 }
 
 .navbtn {
@@ -425,6 +427,7 @@ body[data-scan="on"]::after {
   font-family: var(--mono); font-size: 8px; font-weight: 400;
   letter-spacing: 1.5px; color: var(--signal-dim);
   text-transform: uppercase; line-height: 1; padding-top: 2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .navbtn__badge {
   position: absolute; top: 50%; right: 16px; transform: translateY(-50%);

@@ -82,6 +82,12 @@ for router in (lsa_router, health_router, realtime_router, auth.router, users.ro
     app.include_router(router)
 
 
+@app.exception_handler(osc.IndexerUnavailable)
+async def _indexer_unavailable_handler(_request: Request, exc: osc.IndexerUnavailable):
+    """Sin indexador no hay datos: 503 explícito, nunca una lista vacía que parezca «sin alertas»."""
+    return JSONResponse(status_code=503, content={"detail": str(exc)})
+
+
 @app.exception_handler(Exception)
 async def _unhandled_exception_handler(request: Request, exc: Exception):
     if isinstance(exc, HTTPException):

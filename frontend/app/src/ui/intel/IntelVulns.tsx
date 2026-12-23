@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import {
   Bug, ExternalLink, FileWarning, Flame, GitFork, Megaphone, RefreshCw, Search, ShieldAlert, Skull, Star, X, Copy, CalendarClock, Info,
 } from "lucide-react";
+import { tr } from "../../lib/idioma";
 import { getLatestCves, getCveEnrichment, generateCveSocialPost, type CveItem, type CveEnrichment } from "../../lib/api";
 import { KpiCard, toast } from "../premium/widgets";
 
@@ -136,7 +137,7 @@ export default function IntelVulns({ es }: { es: boolean }) {
                 <span className={`in-tag${x?.exploitdb?.count ? " is-on" : ""}`} title="Exploit-DB"><FileWarning size={11} />{x?.exploitdb ? x.exploitdb.count : "?"}</span>
               </>}</span>
               <span className={overdue ? "in-over" : "in-muted"}>{fmt(c.due_date)}</span>
-              <span>{loading ? <i className="in-skel" /> : x && <span className={`in-prio in-prio--${x.priority.label === "Parchear ya" ? "now" : x.priority.label === "Alta" ? "high" : "mid"}`}>{x.priority.score}<small>{x.priority.label}</small></span>}</span>
+              <span>{loading ? <i className="in-skel" /> : x && <span className={`in-prio in-prio--${x.priority.label === "Parchear ya" ? "now" : x.priority.label === "Alta" ? "high" : "mid"}`}>{x.priority.score}<small>{tr(x.priority.label)}</small></span>}</span>
             </div>
           );
         })}
@@ -149,7 +150,7 @@ export default function IntelVulns({ es }: { es: boolean }) {
         <div className="wk-drawer-backdrop" onClick={() => setOpen(null)} aria-hidden="true" />
         <aside className="wk-drawer" role="dialog" aria-modal="true" aria-label={cur.id}>
           <div className="wk-drawer__head">
-            {ce && <span className={`in-prio in-prio--${ce.priority.label === "Parchear ya" ? "now" : ce.priority.label === "Alta" ? "high" : "mid"}`}>{ce.priority.score}<small>{ce.priority.label}</small></span>}
+            {ce && <span className={`in-prio in-prio--${ce.priority.label === "Parchear ya" ? "now" : ce.priority.label === "Alta" ? "high" : "mid"}`}>{ce.priority.score}<small>{tr(ce.priority.label)}</small></span>}
             <span className="wk-drawer__id">{cur.id}</span>
             <button className="vx-iconbtn" style={{ marginLeft: "auto" }} onClick={() => setOpen(null)} aria-label={es ? "Cerrar" : "Close"}><X size={16} /></button>
           </div>
