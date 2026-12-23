@@ -25,7 +25,7 @@ from app.ollama_client import analyze_alert
 from app.rag import build_knowledge
 from app.realtime import manager
 from app.schemas import MonitorOut, MonitorUpdate, TriageRequest
-from app.security import InputValidator
+from app.security import InputValidator, webhook_token_ok
 from app.services.firewall import _apply_ip_block, _can_block_ips, is_whitelisted
 from app.services.incidents import SEVERITY_RANK, _monitor_matches, _sync_wazuh_alerts_to_tickets
 from app.services.runtime_settings import AI_LEVEL_THRESHOLDS, _get_setting
@@ -43,8 +43,7 @@ def _verify_webhook_auth(request: Request, body: bytes) -> None:
         logger.error("WEBHOOK_SECRET no configurado — rechazando webhook")
         raise HTTPException(503, "Webhook no configurado")
     secret = settings.webhook_secret.encode()
-    token = request.headers.get("X-Valhalla-Webhook-Token") or request.headers.get("X-Wazuh-Integration-Key")
-    if token and secrets.compare_digest(token, settings.webhook_secret):
+    if webhook_token_ok(request.headers):
         return
     sig_header = (request.headers.get("X-Valhalla-Signature") or "").strip()
     if sig_header and body:

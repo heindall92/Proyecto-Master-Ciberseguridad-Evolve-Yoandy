@@ -1,6 +1,6 @@
 # Matriz de trazabilidad
 
-Generada automáticamente el 23/12/2026 09:37 al ejecutar la suite (`scripts/run_tests.sh`). Requisitos en [REQUISITOS.md](REQUISITOS.md).
+Generada automáticamente el 23/12/2026 09:44 al ejecutar la suite (`scripts/run_tests.sh`). Requisitos en [REQUISITOS.md](REQUISITOS.md).
 
 **Resultado: 89 de 89 pruebas superadas.**
 

@@ -237,10 +237,16 @@ def test_las_consultas_de_hunting_no_se_tragan_los_fallos():
 @pytest.mark.req("RF-14", "RNF-05")
 async def test_una_rafaga_de_alertas_no_deja_fuera_al_manager():
     async with client_as() as ac:
-        sin_firma = [(await ac.post("/api/webhook/wazuh", json={"rule": {"level": 5}})).status_code for _ in range(70)]
-        assert set(sin_firma) <= {401, 403}  # se rechazan por la firma, nunca con 429
-        otras = [(await ac.post("/api/ioc", json={})).status_code for _ in range(70)]
-        assert 429 in otras  # el resto de escrituras conserva su límite
+        async def alerta(secreto):
+            return (await ac.post("/api/webhook/wazuh", json={"rule": {"level": 5, "description": "prueba", "id": "1"}, "data": {}},
+                                  headers={"X-Valhalla-Webhook-Token": secreto} if secreto else {})).status_code
+        assert {await alerta("test-webhook-secret") for _ in range(70)} == {200}
+        # Sin el secreto o con uno falso el webhook conserva el límite…
+        assert await alerta("no-es-el-secreto") == 401
+        sin_secreto = [await alerta(None) for _ in range(70)]
+        assert sin_secreto[0] == 401 and sin_secreto[-1] == 429
+        # …y ni siquiera con esa IP bloqueada se pierde una alerta del manager
+        assert await alerta("test-webhook-secret") == 200
 
 
 @pytest.mark.asyncio

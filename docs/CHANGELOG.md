@@ -17,7 +17,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 - **Cuatro reglas corregidas** (100103, 100121, 100160 y 100700): no saltaban con el formato real de Cowrie o saltaban de más («cat» contaba como «at»).
 - **`scripts/test_rules.sh`**: 24 ataques contra el motor real de Wazuh, también en la integración continua.
 - **Técnicas ATT&CK**: con dos técnicas en la misma regla, la segunda salía con el código de la primera (Brute Force como T1078) en el SIEM, los informes y la capa de Navigator.
-- **Ráfagas**: el webhook del manager contaba para el límite de escrituras por IP. Con más de 60 alertas por minuto quedaba fuera cinco minutos y esas alertas se perdían, justo durante un ataque.
+- **Ráfagas**: el webhook del manager contaba para el límite de escrituras por IP. Con más de 60 alertas por minuto quedaba fuera cinco minutos y esas alertas se perdían, justo durante un ataque. Ahora solo quedan exentas las peticiones que traen el secreto.
 
 ### 🖥️ Consola
 - **Un SIEM caído ya no parece «0 alertas»**: la API responde 503 y la consola lo avisa y muestra «—».
