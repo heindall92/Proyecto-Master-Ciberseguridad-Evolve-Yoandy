@@ -3,6 +3,7 @@ import {
   Activity, CalendarRange, FileDown, FileText, Gauge, Globe, Info, Lightbulb, ListChecks, Radar,
   RefreshCw, Server, ShieldCheck, Siren, SlidersHorizontal, Sparkles, Crosshair, Upload,
 } from "lucide-react";
+import { loc, tr } from "../lib/idioma";
 import type { ExecutiveDetail } from "../lib/reportApi";
 import { AnimatedNumber, Sparkline } from "./premium/widgets";
 import "./premium/executive.css";
@@ -34,7 +35,7 @@ type Props = {
 const RISK_TONE: Record<string, string> = { bajo: "ok", medio: "warn", alto: "high", "crítico": "crit" };
 const CTRL_LABEL: Record<string, string> = { covered: "Cubierto", partial: "Parcial", missing: "Carencia" };
 const PRIO_LABEL: Record<string, string> = { critical: "Crítica", high: "Alta", medium: "Media", low: "Baja" };
-const nf = (n: number | null | undefined) => (n ?? 0).toLocaleString("es-ES");
+const nf = (n: number | null | undefined) => (n ?? 0).toLocaleString(loc());
 const fmtDay = (s: string) => { const [y, m, d] = s.split("-"); return `${d}/${m}/${y}`; };
 
 function isoDay(offsetDays: number) {
@@ -93,13 +94,13 @@ export default function ExecutiveView(p: Props) {
 
   // Veredicto construido solo con datos del periodo
   const verdict = [
-    `Riesgo ${risk.level} (${risk.score}/100).`,
-    sev.critical ? `${nf(sev.critical)} alertas críticas y ${nf(sev.high)} altas.` : "Sin alertas críticas.",
-    h.available && h.intrusions_after_bruteforce ? `${nf(h.intrusions_after_bruteforce)} accesos al honeypot tras fuerza bruta.` : "",
-    active ? `${active} incidente(s) siguen abiertos.` : inc.total ? "Todos los incidentes del periodo están cerrados." : "",
+    tr`Riesgo ${tr(risk.level)} (${risk.score}/100).`,
+    sev.critical ? tr`${nf(sev.critical)} alertas críticas y ${nf(sev.high)} altas.` : tr("Sin alertas críticas."),
+    h.available && h.intrusions_after_bruteforce ? tr`${nf(h.intrusions_after_bruteforce)} accesos al honeypot tras fuerza bruta.` : "",
+    active ? tr`${active} incidente(s) siguen abiertos.` : inc.total ? tr("Todos los incidentes del periodo están cerrados.") : "",
   ].filter(Boolean).join(" ");
 
-  const presets: [string, number][] = [["7 días", 6], ["30 días", 29], ["90 días", 89]];
+  const presets: [string, number][] = [[tr("7 días"), 6], [tr("30 días"), 29], [tr("90 días"), 89]];
 
   return (
     <div className="ex">
@@ -107,13 +108,13 @@ export default function ExecutiveView(p: Props) {
         <div className="ex-hero__brand">
           <div className="ex-mark">{p.logo ? <img src={p.logo} alt="" /> : <ShieldCheck size={26} />}</div>
           <div>
-            <span className="ex-kicker">Informe ejecutivo · Dirección</span>
+            <span className="ex-kicker">{tr("Informe ejecutivo · Dirección")}</span>
             <h1>{p.company}</h1>
             <div className="ex-meta">
               <span><CalendarRange size={12} />{p.dateStart && p.dateEnd ? `${fmtDay(p.dateStart)} – ${fmtDay(p.dateEnd)}` : "—"}</span>
               <span className="ex-mono">{p.reportId}</span>
               <span>{p.analyst}</span>
-              <span className={`ex-live${p.loading ? " is-loading" : ""}`}><i />{p.loading ? "Actualizando" : "Datos reales"}</span>
+              <span className={`ex-live${p.loading ? " is-loading" : ""}`}><i />{p.loading ? tr("Actualizando") : tr("Datos reales")}</span>
             </div>
           </div>
         </div>
@@ -123,21 +124,21 @@ export default function ExecutiveView(p: Props) {
               <button key={label} type="button" className={p.dateStart === isoDay(days) && p.dateEnd === isoDay(0) ? "is-on" : ""}
                 onClick={() => p.onPeriod(isoDay(days), isoDay(0))}>{label}</button>
             ))}
-            <input type="date" value={p.dateStart} max={p.dateEnd} aria-label="Inicio" onChange={e => e.target.value && p.onPeriod(e.target.value, p.dateEnd)} />
-            <input type="date" value={p.dateEnd} min={p.dateStart} aria-label="Fin" onChange={e => e.target.value && p.onPeriod(p.dateStart, e.target.value)} />
+            <input type="date" value={p.dateStart} max={p.dateEnd} aria-label={tr("Inicio")} onChange={e => e.target.value && p.onPeriod(e.target.value, p.dateEnd)} />
+            <input type="date" value={p.dateEnd} min={p.dateStart} aria-label={tr("Fin")} onChange={e => e.target.value && p.onPeriod(p.dateStart, e.target.value)} />
           </div>
           <div className="ex-btns">
-            <button type="button" className="ex-icon" title="Actualizar" onClick={p.onReload}><RefreshCw size={15} className={p.loading ? "ex-spin" : ""} /></button>
-            <button type="button" className={`ex-icon${custom ? " is-on" : ""}`} title="Personalizar portada" onClick={() => setCustom(v => !v)}><SlidersHorizontal size={15} /></button>
-            <button type="button" className="ex-btn" onClick={p.onExportTech}><FileText size={14} />PDF técnico</button>
-            <button type="button" className="ex-btn ex-btn--primary" onClick={p.onExport}><FileDown size={14} />PDF ejecutivo</button>
+            <button type="button" className="ex-icon" title={tr("Actualizar")} onClick={p.onReload}><RefreshCw size={15} className={p.loading ? "ex-spin" : ""} /></button>
+            <button type="button" className={`ex-icon${custom ? " is-on" : ""}`} title={tr("Personalizar portada")} onClick={() => setCustom(v => !v)}><SlidersHorizontal size={15} /></button>
+            <button type="button" className="ex-btn" onClick={p.onExportTech}><FileText size={14} />{tr("PDF técnico")}</button>
+            <button type="button" className="ex-btn ex-btn--primary" onClick={p.onExport}><FileDown size={14} />{tr("PDF ejecutivo")}</button>
           </div>
         </div>
         {custom && (
           <div className="ex-custom">
-            <label>Organización<input value={p.company} onChange={e => p.onCompany(e.target.value)} /></label>
-            <label>Analista<input value={p.analyst} onChange={e => p.onAnalyst(e.target.value)} /></label>
-            <label className="ex-upload"><Upload size={14} />Logo para el PDF<input type="file" hidden accept="image/png,image/jpeg" onChange={p.onLogo} /></label>
+            <label>{tr("Organización")}<input value={p.company} onChange={e => p.onCompany(e.target.value)} /></label>
+            <label>{tr("Analista")}<input value={p.analyst} onChange={e => p.onAnalyst(e.target.value)} /></label>
+            <label className="ex-upload"><Upload size={14} />{tr("Logo para el PDF")}<input type="file" hidden accept="image/png,image/jpeg" onChange={p.onLogo} /></label>
           </div>
         )}
       </header>
@@ -146,111 +147,111 @@ export default function ExecutiveView(p: Props) {
         <div className={`ex-kpi ex-kpi--risk ex-tone-${tone}`}>
           <RiskRing score={risk.score} tone={tone} />
           <div>
-            <span className="ex-kpi__label"><Gauge size={12} />Riesgo</span>
+            <span className="ex-kpi__label"><Gauge size={12} />{tr("Riesgo")}</span>
             <b><AnimatedNumber value={risk.score} /><small>/100</small></b>
-            <em>{risk.level}</em>
+            <em>{tr(risk.level)}</em>
           </div>
         </div>
         <div className="ex-kpi">
-          <span className="ex-kpi__label"><Activity size={12} />Alertas</span>
+          <span className="ex-kpi__label"><Activity size={12} />{tr("Alertas")}</span>
           <b><AnimatedNumber value={a.total ?? 0} /></b>
           <div className="ex-chips">
-            <span className="ex-chip ex-tone-crit">{nf(sev.critical)} críticas</span>
-            <span className="ex-chip ex-tone-high">{nf(sev.high)} altas</span>
+            <span className="ex-chip ex-tone-crit">{nf(sev.critical)}{" "}{tr("críticas")}</span>
+            <span className="ex-chip ex-tone-high">{nf(sev.high)}{" "}{tr("altas")}</span>
           </div>
           <Sparkline points={(a.per_day ?? []).map(d => d.count)} />
         </div>
         <div className="ex-kpi">
-          <span className="ex-kpi__label"><Siren size={12} />Incidentes</span>
+          <span className="ex-kpi__label"><Siren size={12} />{tr("Incidentes")}</span>
           <b><AnimatedNumber value={inc.total ?? 0} /></b>
-          <em>{inc.resolved ?? 0} resueltos · {active} abiertos</em>
-          <em>MTTR {inc.mttr_minutes != null ? `${nf(inc.mttr_minutes)} min` : "sin cierres"}{inc.sla_met_pct != null ? ` · SLA ${inc.sla_met_pct}%` : ""}</em>
+          <em>{inc.resolved ?? 0}{" "}{tr("resueltos ·")}{" "}{active}{" "}{tr("abiertos")}</em>
+          <em>MTTR{" "}{inc.mttr_minutes != null ? `${nf(inc.mttr_minutes)} min` : tr("sin cierres")}{inc.sla_met_pct != null ? ` · SLA ${inc.sla_met_pct}%` : ""}</em>
         </div>
         <div className="ex-kpi">
-          <span className="ex-kpi__label"><ListChecks size={12} />Cumplimiento ISO/ENS</span>
+          <span className="ex-kpi__label"><ListChecks size={12} />{tr("Cumplimiento ISO/ENS")}</span>
           <b><AnimatedNumber value={compliance} /><small>%</small></b>
           <span className="ex-meter"><i style={{ width: `${compliance}%` }} /></span>
-          <em>{covered} cubiertos · {partial} parciales · {controls.length - covered - partial} carencias</em>
+          <em>{covered}{" "}{tr("cubiertos ·")}{" "}{partial}{" "}{tr("parciales ·")}{" "}{controls.length - covered - partial}{" "}{tr("carencias")}</em>
         </div>
       </div>
 
       <div className="ex-row ex-row--2">
-        <Panel icon={Sparkles} title="Resumen" aside={p.detail.ai_summary ? "Redactado con IA local · revisar" : "Resumen cuantitativo"}>
+        <Panel icon={Sparkles} title={tr("Resumen")} aside={p.detail.ai_summary ? tr("Redactado con IA local · revisar") : tr("Resumen cuantitativo")}>
           <p className="ex-summary">{p.summary}</p>
           <div className={`ex-verdict ex-tone-${tone}`}>
-            <strong>Valoración</strong>
+            <strong>{tr("Valoración")}</strong>
             <p>{verdict}</p>
-            {topRec && <p className="ex-verdict__next"><Lightbulb size={13} />Prioridad: {topRec.text}</p>}
+            {topRec && <p className="ex-verdict__next"><Lightbulb size={13} />{tr("Prioridad:")}{" "}{topRec.text}</p>}
           </div>
         </Panel>
-        <Panel icon={Radar} title="Honeypot" aside={h.available ? `${nf(h.sessions)} sesiones` : "sin datos"}>
+        <Panel icon={Radar} title="Honeypot" aside={h.available ? tr`${nf(h.sessions)} sesiones` : tr("sin datos")}>
           {h.available ? (
             <>
               <dl className="ex-stats">
-                <div><dt>Logins fallidos</dt><dd>{nf(h.login_failed)}</dd></div>
-                <div><dt>Logins aceptados</dt><dd>{nf(h.login_success)}</dd></div>
-                <div><dt>Fuerza bruta</dt><dd>{nf(h.bruteforce_detections)}</dd></div>
-                <div><dt>Intrusiones</dt><dd className={h.intrusions_after_bruteforce ? "is-bad" : ""}>{nf(h.intrusions_after_bruteforce)}</dd></div>
+                <div><dt>{tr("Logins fallidos")}</dt><dd>{nf(h.login_failed)}</dd></div>
+                <div><dt>{tr("Logins aceptados")}</dt><dd>{nf(h.login_success)}</dd></div>
+                <div><dt>{tr("Fuerza bruta")}</dt><dd>{nf(h.bruteforce_detections)}</dd></div>
+                <div><dt>{tr("Intrusiones")}</dt><dd className={h.intrusions_after_bruteforce ? "is-bad" : ""}>{nf(h.intrusions_after_bruteforce)}</dd></div>
               </dl>
-              <span className="ex-sub">Credenciales más probadas</span>
+              <span className="ex-sub">{tr("Credenciales más probadas")}</span>
               <div className="ex-creds">
                 {(h.top_passwords ?? []).length
                   ? h.top_passwords.map(c => <code key={c.value}>{c.value}<small>×{c.count}</small></code>)
-                  : <p className="ex-empty">Sin intentos de login en el periodo.</p>}
+                  : <p className="ex-empty">{tr("Sin intentos de login en el periodo.")}</p>}
               </div>
             </>
-          ) : <p className="ex-empty">El indexador no respondió para este periodo.</p>}
+          ) : <p className="ex-empty">{tr("El indexador no respondió para este periodo.")}</p>}
         </Panel>
       </div>
 
       <div className="ex-row ex-row--3">
-        <Panel icon={Server} title="Activos más afectados">
-          <Bars rows={(a.top_agents ?? []).map(g => ({ label: g.name, sub: g.ip || undefined, value: g.count }))} empty="Ningún agente generó alertas." />
+        <Panel icon={Server} title={tr("Activos más afectados")}>
+          <Bars rows={(a.top_agents ?? []).map(g => ({ label: g.name, sub: g.ip || undefined, value: g.count }))} empty={tr("Ningún agente generó alertas.")} />
         </Panel>
-        <Panel icon={Crosshair} title="Tácticas MITRE ATT&CK">
-          <Bars rows={(a.mitre_tactics ?? []).slice(0, 6).map(t => ({ label: t.tactic, value: t.count }))} empty="Sin técnicas MITRE asociadas." />
+        <Panel icon={Crosshair} title={tr("Tácticas MITRE ATT&CK")}>
+          <Bars rows={(a.mitre_tactics ?? []).slice(0, 6).map(t => ({ label: t.tactic, value: t.count }))} empty={tr("Sin técnicas MITRE asociadas.")} />
         </Panel>
-        <Panel icon={Globe} title="Origen de los ataques">
+        <Panel icon={Globe} title={tr("Origen de los ataques")}>
           {(a.countries ?? []).length
             ? <Bars rows={a.countries.slice(0, 6).map(c => ({ label: c.country, value: c.count }))} empty="" />
             : (
               <>
-                <p className="ex-empty">Sin geolocalización: las IP del periodo son privadas (laboratorio). Principales orígenes:</p>
-                <Bars rows={(a.top_attackers ?? []).slice(0, 4).map(x => ({ label: x.ip, value: x.count }))} empty="Sin IP atacantes." />
+                <p className="ex-empty">{tr("Sin geolocalización: las IP del periodo son privadas (laboratorio). Principales orígenes:")}</p>
+                <Bars rows={(a.top_attackers ?? []).slice(0, 4).map(x => ({ label: x.ip, value: x.count }))} empty={tr("Sin IP atacantes.")} />
               </>
             )}
         </Panel>
       </div>
 
-      <Panel icon={ListChecks} title="Controles ISO/IEC 27001 · ENS" aside={`${controls.length} evaluados con evidencias del sistema`}>
+      <Panel icon={ListChecks} title={tr("Controles ISO/IEC 27001 · ENS")} aside={tr`${controls.length} evaluados con evidencias del sistema`}>
         <ul className="ex-controls">
           {controls.map(c => (
             <li key={c.iso}>
               <span className="ex-mono ex-controls__code">{c.iso}<small>{c.ens}</small></span>
               <div><strong>{c.control}</strong><p>{c.evidence}</p></div>
-              <span className={`ex-pill ex-ctl-${c.status}`}>{CTRL_LABEL[c.status] ?? c.status}</span>
+              <span className={`ex-pill ex-ctl-${c.status}`}>{tr(CTRL_LABEL[c.status] ?? c.status)}</span>
             </li>
           ))}
         </ul>
       </Panel>
 
-      <Panel icon={Lightbulb} title="Recomendaciones" aside="Derivadas de los datos del periodo">
+      <Panel icon={Lightbulb} title={tr("Recomendaciones")} aside={tr("Derivadas de los datos del periodo")}>
         {recommendations.length ? (
           <ol className="ex-recs">
             {recommendations.map((r, i) => (
               <li key={i}>
-                <span className={`ex-pill ex-prio-${r.priority}`}>{PRIO_LABEL[r.priority] ?? r.priority}</span>
+                <span className={`ex-pill ex-prio-${r.priority}`}>{tr(PRIO_LABEL[r.priority] ?? r.priority)}</span>
                 <div><strong>{r.text}</strong><p>{r.reason}</p></div>
               </li>
             ))}
           </ol>
-        ) : <p className="ex-empty">Sin recomendaciones: ningún indicador supera los umbrales.</p>}
+        ) : <p className="ex-empty">{tr("Sin recomendaciones: ningún indicador supera los umbrales.")}</p>}
       </Panel>
 
       {limitations.length > 0 && (
         <footer className="ex-limits">
           <Info size={14} />
-          <div><strong>Limitaciones del informe</strong>{limitations.map((l, i) => <p key={i}>{l}</p>)}</div>
+          <div><strong>{tr("Limitaciones del informe")}</strong>{limitations.map((l, i) => <p key={i}>{l}</p>)}</div>
         </footer>
       )}
     </div>

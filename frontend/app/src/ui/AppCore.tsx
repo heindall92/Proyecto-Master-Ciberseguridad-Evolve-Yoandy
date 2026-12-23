@@ -1,6 +1,6 @@
 import { createPortal } from "react-dom";
 import { Suspense, lazy, useEffect, useState, useRef, useCallback, useMemo } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import logger from "../lib/logger";
 import { sanitizePlainText } from "../lib/sanitize";
 import { ticketNews } from "../lib/ticketNews";
@@ -184,6 +184,7 @@ export default function App() {
   const tvMode = useAppSelector((s) => s.ui.tvMode);
   const theme = useAppSelector((s) => s.ui.theme);
   const lang = useAppSelector((s) => s.ui.lang);
+  const calma = useReducedMotion();
   const intelIp = useAppSelector((s) => s.ui.intelIp);
   const workspaceData = useAppSelector((s) => s.ui.workspaceData);
 
@@ -1120,7 +1121,7 @@ export default function App() {
               <div className="sidenav__label">{es ? 'Administración' : 'Administration'}</div>
               <NavBtn id="assets" label={t('assets')} sub={t('assets_sub')} icon="i-assets" badge={stats?.metrics?.unique_agents} />
               <NavBtn id="bifrost" label="Bifröst" sub={es ? 'Métricas · Hunting' : 'Metrics · Hunting'} icon="i-metrics" />
-              <NavBtn id="system" label={es ? 'Sistema' : 'System'} sub={es ? 'Estado · Monitores · Auditoría' : 'Health · Monitors · Audit'} icon="i-metrics" />
+              <NavBtn id="system" label={es ? 'Sistema' : 'System'} sub={es ? 'Estado · Auditoría' : 'Health · Audit'} icon="i-metrics" />
               <NavBtn id="users" label={t('users')} sub={t('users_sub')} icon="i-overview" />
             </>
           )}
@@ -1192,16 +1193,16 @@ export default function App() {
             <AnimatePresence mode="wait">
               <motion.div
                 key={view}
-                initial={{ opacity: 0, y: 10, filter: 'blur(10px)' }}
+                initial={calma ? false : { opacity: 0, y: 10, filter: 'blur(10px)' }}
                 animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-                exit={{ opacity: 0, y: -10, filter: 'blur(10px)' }}
+                exit={calma ? undefined : { opacity: 0, y: -10, filter: 'blur(10px)' }}
                 transition={{ duration: 0.3, ease: "easeOut" }}
                 style={{ height: '100%' }}
               >
                 <Suspense fallback={<div className="ex-state" role="status"><span className="ex-state__spin" /></div>}>
                 {view === 'overview' && <DashboardSuperFinal isLockedProp={isLocked} showWidgetCatalog={showWidgetCatalog} setShowWidgetCatalog={setShowWidgetCatalog} lang={lang} />}
                 {(view === 'assets' || view === 'lsamonitor') && <AssetsView lang={lang} initialTab={view === 'lsamonitor' ? 'lsa' : 'hosts'} />}
-                {view === 'users' && <UsersView lang={lang} />}
+                {view === 'users' && <UsersView />}
                 {SYSTEM_VIEWS.includes(view) && <SystemView initialTab={view === 'audit' ? 'audit' : view === 'monitors' ? 'monitors' : 'health'} />}
                 {view === 'settings' && <SystemSettingsView lang={lang} />}
                 {view === 'siem' && <SiemView lang={lang} />}

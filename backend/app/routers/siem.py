@@ -573,7 +573,7 @@ async def mitre_navigator_layer(hours: int = Query(168, ge=1, le=720), current: 
     cov = await osc.get_mitre_coverage(hours)
     techniques = [
         {"techniqueID": c["technique_id"], "score": c["count"], "enabled": True,
-         "comment": f"{c['count']} eventos · {c.get('tactic','')}"}
+         "comment": f"{c['count']} eventos · {c['technique']}"}
         for c in cov if c.get("technique_id")
     ]
     max_score = max([t["score"] for t in techniques], default=1)

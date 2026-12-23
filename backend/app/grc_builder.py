@@ -130,6 +130,15 @@ async def attack_coverage() -> dict[str, Any] | None:
     return data
 
 
+async def tactics_by_technique() -> dict[str, list[str]]:
+    """Tácticas de cada técnica (sin subtécnicas) según el catálogo ATT&CK de Wazuh; vacío si no responde."""
+    out: dict[str, list[str]] = {}
+    for col in (await attack_coverage() or {"tactics": []})["tactics"]:
+        for t in col["techniques"]:
+            out.setdefault(t["id"], []).append(col["name"])
+    return out
+
+
 # ─── Riesgo ──────────────────────────────────────────────────────────────────
 def _prob(n: int) -> int:
     """Probabilidad 1-5 según ocurrencias en el periodo: 0 → 1, 1-2 → 2, 3-9 → 3, 10-49 → 4, ≥50 → 5."""

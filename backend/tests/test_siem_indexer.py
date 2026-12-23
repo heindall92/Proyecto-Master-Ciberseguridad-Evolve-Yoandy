@@ -14,6 +14,7 @@ from app.models import IOC
 from app.threat_map import get_threat_map_data
 from conftest import TestSessionLocal, client_as, now
 
+REAL_MITRE = osc.get_mitre_coverage
 REAL_DASHBOARD_STATS = osc.get_dashboard_stats  # conftest lo sustituye por un doble en cada prueba
 GEO = {"8.8.8.8": {"country_name": "United States", "country_iso_code": "US", "location": {"lat": 37.7, "lon": -97.8}}}
 
@@ -239,3 +240,20 @@ async def test_una_rafaga_de_alertas_no_deja_fuera_al_manager():
         assert set(sin_firma) <= {401, 403}  # se rechazan por la firma, nunca con 429
         otras = [(await ac.post("/api/ioc", json={})).status_code for _ in range(70)]
         assert 429 in otras  # el resto de escrituras conserva su límite
+
+
+@pytest.mark.asyncio
+@pytest.mark.req("RF-02")
+async def test_cada_tecnica_mitre_sale_con_su_propio_codigo(indexer):
+    """Una regla con dos técnicas ponía a la segunda el código de la primera (Brute Force como T1078)."""
+    def cubo(tid, n, ids, names, tactics):
+        return {"key": tid, "doc_count": n, "max_level": {"value": 12}, "last_seen": {"value_as_string": "x"},
+                "sample": {"hits": {"hits": [{"_source": {"rule": {"mitre": {"id": ids, "technique": names, "tactic": tactics}}}}]}}}
+    dos = (["T1078", "T1110"], ["Valid Accounts", "Brute Force"], ["Persistence", "Credential Access"])
+    indexer.aggs = {"techniques": {"buckets": [
+        cubo("T1078", 7, *dos), cubo("T1110", 7, *dos), cubo("T1496", 1, ["T1496"], ["Resource Hijacking"], ["Impact"]),
+        cubo("T9999", 1, ["T9999", "T1"], ["Solo una"], ["Impact"])]}}
+    filas = {f["technique_id"]: f for f in await REAL_MITRE(24)}
+    assert {k: f["technique"] for k, f in filas.items()} == {
+        "T1078": "Valid Accounts", "T1110": "Brute Force", "T1496": "Resource Hijacking", "T9999": "T9999"}
+    assert filas["T1496"]["tactics"] == ["Impact"] and filas["T1110"]["tactics"] == []

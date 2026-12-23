@@ -60,9 +60,7 @@ async def _alerts_section(start: datetime, end: datetime, limitations: list[str]
             "ip_wazuh": {"terms": {"field": "data.srcip", "size": 500}},
             "ip_cowrie": {"terms": {"field": "data.src_ip", "size": 500}},
             "tactics": {"terms": {"field": "rule.mitre.tactic", "size": 20}},
-            "techniques": {"terms": {"field": "rule.mitre.id", "size": 30},
-                           "aggs": {"name": {"terms": {"field": "rule.mitre.technique", "size": 1}},
-                                    "tactic": {"terms": {"field": "rule.mitre.tactic", "size": 3}}}},
+            **osc.mitre_aggs(30),
         },
     }
     resp = await osc._search(body)
@@ -80,6 +78,9 @@ async def _alerts_section(start: datetime, end: datetime, limitations: list[str]
     for ip, geo in (await osc.geolocate(list(attackers))).items():
         countries[geo.get("country_name", "")] = countries.get(geo.get("country_name", ""), 0) + attackers[ip]
     countries.pop("", None)
+    techniques = osc.mitre_rows(aggs)
+    from app.grc_builder import tactics_by_technique  # aquí dentro: grc_builder importa este módulo
+    official = await tactics_by_technique() if any(not t["tactics"] for t in techniques) else {}
     return {
         "available": True,
         "total": resp.get("hits", {}).get("total", {}).get("value", 0),
@@ -97,10 +98,9 @@ async def _alerts_section(start: datetime, end: datetime, limitations: list[str]
         "countries": [{"country": c, "count": n} for c, n in sorted(countries.items(), key=lambda x: -x[1])[:10]],
         "mitre_tactics": [{"tactic": b["key"], "count": b["doc_count"]} for b in _buckets(aggs, "tactics")],
         "mitre_techniques": [
-            {"id": b["key"], "count": b["doc_count"],
-             "name": (_buckets(b, "name") or [{"key": ""}])[0]["key"],
-             "tactics": [t["key"] for t in _buckets(b, "tactic")]}
-            for b in _buckets(aggs, "techniques")
+            {"id": t["technique_id"], "count": t["count"], "name": t["technique"],
+             "tactics": t["tactics"] or official.get(t["technique_id"].split(".")[0], [])}
+            for t in techniques
         ],
     }
 

@@ -304,46 +304,54 @@ async def get_event_types(hours: int = 24) -> list[dict]:
 
 # ── MITRE ATT&CK Coverage ───────────────────────────────────────────────────
 
-async def get_mitre_coverage(hours: int = 168) -> list[dict]:
-    """Return MITRE techniques with counts (default last 7 days)."""
-    since = (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat()
-    body = {
-        "size": 0,
-        "query": {
-            "bool": {
-                "must": [
-                    {"range": {"@timestamp": {"gte": since}}},
-                    {"exists": {"field": "rule.mitre.technique"}}
-                ]
-            }
-        },
-        "aggs": {
-            "techniques": {
-                "terms": {"field": "rule.mitre.technique", "size": 50},
-                "aggs": {
-                    "tactic": {"terms": {"field": "rule.mitre.tactic", "size": 1}},
-                    "technique_id": {"terms": {"field": "rule.mitre.id", "size": 1}},
-                    "max_level": {"max": {"field": "rule.level"}},
-                    "last_seen": {"max": {"field": "@timestamp"}}
-                }
-            }
+def mitre_aggs(size: int = 50) -> dict:
+    """Técnicas agrupadas por su identificador. Una regla puede llevar varias y Wazuh las guarda en
+    listas paralelas (id, technique): se trae una alerta de muestra para emparejar cada código con SU nombre."""
+    return {
+        "techniques": {
+            "terms": {"field": "rule.mitre.id", "size": size},
+            "aggs": {
+                "sample": {"top_hits": {"size": 1, "_source": ["rule.mitre"], "sort": [{"@timestamp": "desc"}]}},
+                "max_level": {"max": {"field": "rule.level"}},
+                "last_seen": {"max": {"field": "@timestamp"}},
+            },
         }
     }
-    resp = await _query(body)
-    buckets = resp.get("aggregations", {}).get("techniques", {}).get("buckets", [])
-    result = []
-    for b in buckets:
-        tactic_buckets = b.get("tactic", {}).get("buckets", [])
-        id_buckets = b.get("technique_id", {}).get("buckets", [])
-        result.append({
-            "technique": b["key"],
-            "technique_id": id_buckets[0]["key"] if id_buckets else "",
-            "tactic": tactic_buckets[0]["key"] if tactic_buckets else "unknown",
+
+
+def _as_list(v: Any) -> list:
+    return v if isinstance(v, list) else [v] if v else []
+
+
+def mitre_rows(aggs: dict) -> list[dict]:
+    """Filas de `mitre_aggs`. La táctica solo se da si es inequívoca: Wazuh mezcla en una única lista
+    las de todas las técnicas de la regla."""
+    rows = []
+    for b in aggs.get("techniques", {}).get("buckets", []):
+        hits = b.get("sample", {}).get("hits", {}).get("hits", [])
+        mitre = hits[0].get("_source", {}).get("rule", {}).get("mitre", {}) if hits else {}
+        ids, names, tactics = (_as_list(mitre.get(k)) for k in ("id", "technique", "tactic"))
+        paired = dict(zip(ids, names)) if len(ids) == len(names) else {}
+        rows.append({
+            "technique": paired.get(b["key"], b["key"]),
+            "technique_id": b["key"],
+            "tactics": tactics if len(ids) == 1 else [],
             "count": b["doc_count"],
             "max_level": int(b.get("max_level", {}).get("value") or 0),
             "last_seen": b.get("last_seen", {}).get("value_as_string", ""),
         })
-    return result
+    return rows
+
+
+async def get_mitre_coverage(hours: int = 168) -> list[dict]:
+    """Técnicas MITRE observadas en el periodo (por defecto, 7 días)."""
+    since = (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat()
+    resp = await _query({
+        "size": 0,
+        "query": {"bool": {"must": [{"range": {"@timestamp": {"gte": since}}}, {"exists": {"field": "rule.mitre.id"}}]}},
+        "aggs": mitre_aggs(),
+    })
+    return mitre_rows(resp.get("aggregations", {}))
 
 
 # ── Cowrie Events Timeline ───────────────────────────────────────────────────

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { LucideIcon } from "lucide-react";
+import { tr } from "../../lib/idioma";
 import { Check, AlertCircle, Info, X } from "lucide-react";
 
 /* ---------- Número animado (sustituye al CountUp por intervalos) ---------- */
@@ -152,7 +153,7 @@ export function Toaster() {
           <div key={t.id} className={`vx-toast vx-toast--${t.kind}`}>
             <I size={16} />
             <span>{t.text}</span>
-            <button onClick={() => setItems((prev) => prev.filter((x) => x.id !== t.id))} aria-label="Cerrar"><X size={14} /></button>
+            <button onClick={() => setItems((prev) => prev.filter((x) => x.id !== t.id))} aria-label={tr("Cerrar")}><X size={14} /></button>
           </div>
         );
       })}

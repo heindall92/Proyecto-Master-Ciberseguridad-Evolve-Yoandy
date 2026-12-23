@@ -6,6 +6,7 @@ import {
   getDashboardSummary, getRecentAlerts, getTopAttackers, getAlertVolume, listAgents, syncWazuhAlerts,
   getMitreCoverage, getWazuhServices, createTicketFromAlert, blockIp, getBlockedIps, AgentOut,
 } from "../lib/api";
+import { translateAlertDescription } from "../lib/alertTranslations";
 import { translations } from "./translations";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { setView, navigateToIntel } from "../store/uiSlice";
@@ -336,7 +337,7 @@ export default function DashboardFinal({ isLockedProp = false, showWidgetCatalog
                   <span className="vx-muted">{new Date(al.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span>
                   <span>{ip ? <button className="vx-ip" onClick={() => goIntel(ip)} title={es ? "Investigar en Threat Intel" : "Investigate in Threat Intel"}>{ip}</button> : <span className="vx-muted">—</span>}</span>
                   <span className="vx-muted">{al.agent_name || al.agent_id || "—"}</span>
-                  <span title={al.description}>{al.description || `Rule ${al.rule_id}`}</span>
+                  <span title={al.description}>{translateAlertDescription(al.description, lang) || `${es ? "Regla" : "Rule"} ${al.rule_id}`}</span>
                   <span className="vx-actions">
                     <button className="vx-mini-btn" onClick={() => handleCreateTicket(al)} disabled={busy} title={es ? "Crear incidente" : "Create incident"}><Plus size={12} />INC</button>
                     <HoldButton

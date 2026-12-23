@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   BarChart3, Clock, Crosshair, Download, Hourglass, Info, Play, RefreshCw, Search, ShieldCheck, Target, Users,
 } from "lucide-react";
+import { loc, tr } from "../lib/idioma";
 import { getSocMetrics, getNavigatorLayer, listHuntQueries, runHuntQuery, type SocMetrics } from "../lib/api";
 import { KpiCard, toast } from "./premium/widgets";
 import "./premium/dashboard.css";
@@ -36,7 +37,7 @@ export default function SocMaturityView({ lang = "es" }: { lang?: string }) {
     if (!id) return;
     setRunning(true); setRes(null);
     try { setRes(await runHuntQuery(id, h)); }
-    catch (e) { toast(`No se pudo ejecutar la consulta: ${e instanceof Error ? e.message : e}`, "err"); }
+    catch (e) { toast(tr`No se pudo ejecutar la consulta: ${e instanceof Error ? e.message : e}`, "err"); }
     finally { setRunning(false); }
   };
   useEffect(() => { if (active) run(active, hours); }, [active, hours]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -75,10 +76,10 @@ export default function SocMaturityView({ lang = "es" }: { lang?: string }) {
       <div className="in-body">
         <div className="in-vulns">
           <div className="in-kpis">
-            <KpiCard icon={Clock} label="MTTR" value={kpiTime(m?.mttr_minutes ?? 0)[0]} unit={m?.tickets.closed ? kpiTime(m.mttr_minutes)[1] : undefined} sub={m?.tickets.closed ? `${fmtMin(m.mttr_minutes)} de media hasta resolver` : (es ? "Sin incidentes resueltos todavía" : "No resolved incidents yet")} tone="info" />
-            <KpiCard icon={Hourglass} label={es ? "Antigüedad de abiertos" : "Open dwell"} value={kpiTime(m?.dwell_open_avg_minutes ?? 0)[0]} unit={kpiTime(m?.dwell_open_avg_minutes ?? 0)[1]} sub={m ? `${fmtMin(m.dwell_open_avg_minutes)} de media · ${m.tickets.open} abiertos` : ""} tone="warning" />
-            <KpiCard icon={Target} label={es ? "Tasa de resolución" : "Resolution rate"} value={m?.tickets.resolution_rate_pct ?? 0} unit="%" sub={m ? `${m.tickets.closed} de ${m.tickets.total} incidentes` : ""} tone={(m?.tickets.resolution_rate_pct ?? 0) >= 80 ? "ok" : "danger"} />
-            <KpiCard icon={ShieldCheck} label={es ? "Cobertura ATT&CK" : "ATT&CK coverage"} value={m?.attack_coverage_pct ?? 0} unit="%" sub={m?.techniques_total ? `${m.techniques_covered} de ${m.techniques_total} técnicas con regla` : "—"} tone="accent" />
+            <KpiCard icon={Clock} label="MTTR" value={kpiTime(m?.mttr_minutes ?? 0)[0]} unit={m?.tickets.closed ? kpiTime(m.mttr_minutes)[1] : undefined} sub={m?.tickets.closed ? tr`${fmtMin(m.mttr_minutes)} de media hasta resolver` : (es ? "Sin incidentes resueltos todavía" : "No resolved incidents yet")} tone="info" />
+            <KpiCard icon={Hourglass} label={es ? "Antigüedad de abiertos" : "Open dwell"} value={kpiTime(m?.dwell_open_avg_minutes ?? 0)[0]} unit={kpiTime(m?.dwell_open_avg_minutes ?? 0)[1]} sub={m ? tr`${fmtMin(m.dwell_open_avg_minutes)} de media · ${m.tickets.open} abiertos` : ""} tone="warning" />
+            <KpiCard icon={Target} label={es ? "Tasa de resolución" : "Resolution rate"} value={m?.tickets.resolution_rate_pct ?? 0} unit="%" sub={m ? tr`${m.tickets.closed} de ${m.tickets.total} incidentes` : ""} tone={(m?.tickets.resolution_rate_pct ?? 0) >= 80 ? "ok" : "danger"} />
+            <KpiCard icon={ShieldCheck} label={es ? "Cobertura ATT&CK" : "ATT&CK coverage"} value={m?.attack_coverage_pct ?? 0} unit="%" sub={m?.techniques_total ? tr`${m.techniques_covered} de ${m.techniques_total} técnicas con regla` : "—"} tone="accent" />
           </div>
 
           <div className="bf-row">
@@ -86,7 +87,7 @@ export default function SocMaturityView({ lang = "es" }: { lang?: string }) {
               <header className="in-watch__head"><BarChart3 size={15} /><h3>{es ? "Incidentes por severidad" : "Incidents by severity"}</h3><span className="in-count">{sevTotal}</span></header>
               <ul className="ex-bars bf-pad">
                 {["critical", "high", "medium", "low"].map(s => (
-                  <li key={s}><span className="ex-bars__label">{SEV_ES[s]}</span><span className="ex-bars__track"><i className={`bf-sev--${s}`} style={{ width: `${((m?.by_severity[s] ?? 0) * 100) / Math.max(1, sevTotal)}%` }} /></span><b>{m?.by_severity[s] ?? 0}</b></li>
+                  <li key={s}><span className="ex-bars__label">{tr(SEV_ES[s])}</span><span className="ex-bars__track"><i className={`bf-sev--${s}`} style={{ width: `${((m?.by_severity[s] ?? 0) * 100) / Math.max(1, sevTotal)}%` }} /></span><b>{m?.by_severity[s] ?? 0}</b></li>
                 ))}
               </ul>
             </section>
@@ -99,7 +100,7 @@ export default function SocMaturityView({ lang = "es" }: { lang?: string }) {
             <section className="in-panel">
               <header className="in-watch__head"><Crosshair size={15} /><h3>{es ? "Técnicas observadas (7 d)" : "Techniques seen (7 d)"}</h3></header>
               <div className="in-tags bf-pad">{m?.techniques_seen.length ? m.techniques_seen.map(t => <span key={t}>{t}</span>) : <span className="in-muted">—</span>}</div>
-              <p className="in-muted bf-pad">{m?.alerts_24h?.toLocaleString("es-ES") ?? "—"} {es ? "alertas en 24 h" : "alerts in 24 h"}</p>
+              <p className="in-muted bf-pad">{m?.alerts_24h?.toLocaleString(loc()) ?? "—"} {es ? "alertas en 24 h" : "alerts in 24 h"}</p>
             </section>
           </div>
 
@@ -110,12 +111,12 @@ export default function SocMaturityView({ lang = "es" }: { lang?: string }) {
             <div className="bf-hunt__body">
               <ul className="bf-queries" role="listbox" aria-label={es ? "Consultas" : "Queries"}>
                 {queries.map(q => (
-                  <li key={q.id}><button type="button" role="option" aria-selected={active === q.id} className={active === q.id ? "is-on" : ""} onClick={() => setActive(q.id)}><b>{q.name}</b><small>{q.description}</small></button></li>
+                  <li key={q.id}><button type="button" role="option" aria-selected={active === q.id} className={active === q.id ? "is-on" : ""} onClick={() => setActive(q.id)}><b>{tr(q.name)}</b><small>{tr(q.description)}</small></button></li>
                 ))}
               </ul>
               <div className="bf-result">
                 <div className="bf-result__head">
-                  <b>{cur?.name}</b>
+                  <b>{tr(cur?.name ?? "")}</b>
                   <span className="in-muted">{running ? (es ? "Ejecutando…" : "Running…") : res ? `${res.count} ${es ? "resultados" : "results"}` : ""}</span>
                   <button type="button" className="wk-iconbtn" onClick={() => run()} title={es ? "Volver a ejecutar" : "Run again"} aria-label={es ? "Ejecutar" : "Run"}><Play size={14} /></button>
                   <button type="button" className="wk-iconbtn" onClick={exportCsv} disabled={!res?.count} title={es ? "Exportar CSV" : "Export CSV"} aria-label="CSV"><Download size={14} /></button>
@@ -123,7 +124,7 @@ export default function SocMaturityView({ lang = "es" }: { lang?: string }) {
                 {!res ? <p className="in-empty">{running ? "…" : ""}</p> : !res.count ? (
                   <p className="in-empty">{es ? "Sin resultados en esta ventana: en el laboratorio no hubo esa actividad." : "No results."}</p>
                 ) : res.type === "documents" ? (
-                  <ul className="in-engines">{res.results.map((r, i) => <li key={i}><code>{r.command}</code><span className="in-muted">{r.src_ip} · {new Date(r.timestamp).toLocaleString("es-ES")}</span></li>)}</ul>
+                  <ul className="in-engines">{res.results.map((r, i) => <li key={i}><code>{r.command}</code><span className="in-muted">{r.src_ip} · {new Date(r.timestamp).toLocaleString(loc())}</span></li>)}</ul>
                 ) : (
                   <ul className="ex-bars">
                     {res.results.map(r => (
@@ -132,7 +133,7 @@ export default function SocMaturityView({ lang = "es" }: { lang?: string }) {
                           ? <button type="button" className="wk-link" onClick={() => window.dispatchEvent(new CustomEvent("navigate-to-intel", { detail: { ip: r.value } }))} title={es ? "Analizar en Inteligencia" : "Analyze"}>{r.value}</button>
                           : r.value}</span>
                         <span className="ex-bars__track"><i style={{ width: `${(r.count * 100) / max}%` }} /></span>
-                        <b>{r.count.toLocaleString("es-ES")}</b>
+                        <b>{r.count.toLocaleString(loc())}</b>
                       </li>
                     ))}
                   </ul>

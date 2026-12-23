@@ -56,13 +56,23 @@ async function recorrido(nombre, opciones) {
   for (const v of VISTAS) {
     errores.length = 0;
     await ir(p, v);
-    await p.waitForTimeout(450);
+    // La vista se carga aparte y entra con un fundido: se mira cuando ya se ha asentado
+    await p.waitForTimeout(350);
+    await p.waitForFunction(() => {
+      const c = document.querySelector(".main-content");
+      return c && c.innerText.trim().length >= 40 && ![...c.querySelectorAll("*")].slice(0, 12).some((e) => { const s = getComputedStyle(e); return /blur\((?!0)/.test(s.filter) || Number(s.opacity) < 0.99; });
+    }, null, { timeout: 5000 }).catch(() => {});
     await p.waitForFunction(() => !document.querySelector(".main .ex-state__spin"), null, { timeout: 5000 }).catch(() => errores.push("se queda cargando"));
     const vacio = await p.evaluate(() => (document.querySelector(".main-content")?.innerText.trim().length ?? 0) < 40);
     const sobra = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     comprobar(!errores.length, `${nombre} · ${v}: ${errores.slice(0, 3).join(" | ")}`);
     comprobar(!vacio, `${nombre} · ${v}: pantalla vacía`);
     comprobar(sobra <= 0, `${nombre} · ${v}: desborda ${sobra}px`);
+    if (opciones.idioma === "en" && v !== "runbooks") { // los runbooks los escribe el equipo: no se traducen
+      const sueltos = await p.evaluate(() => (document.querySelector(".sidenav")?.innerText + " " + document.querySelector(".main-content").innerText + [...document.querySelectorAll("[title],[placeholder],[aria-label]")].map((e) => [e.title, e.placeholder, e.ariaLabel].join(" ")).join(" "))
+        .match(/\b(hace \d+|Cargando|Actualizar|Usuarios|Sesión|Sesiones|Alertas|Crítica|Crítico|Riesgo|Buscar|Guardar|Cerrar|Sistema|Duración|Incidentes|Ninguna?|Últim[oa]s?|Mantén)\b/g) ?? []);
+      comprobar(!sueltos.length, `${nombre} · ${v}: sin traducir ${[...new Set(sueltos)].slice(0, 5)}`);
+    }
     if (capturas) await p.screenshot({ path: join(capturas, `${nombre}-${v}.jpg`), type: "jpeg", quality: 80 });
   }
   comprobar([...fuera].every((h) => h === "server.arcgisonline.com"), `${nombre}: pide a ${[...fuera]}`);

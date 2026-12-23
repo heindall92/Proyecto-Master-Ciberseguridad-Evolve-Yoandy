@@ -271,7 +271,7 @@ async def grabar(manager: str) -> None:
         await guarda(f"/api/{ruta}", f"/api/{ruta}".replace("/cve/latest?limit=50", "/cve/latest"))
     for t in respuestas["/api/tickets"]:
         await guarda(f"/api/tickets/{t['id']}/timeline")
-    for c in (respuestas["/api/cve/latest"] or [])[:12]:
+    for c in (respuestas["/api/cve/latest"] or [])[:20]:  # las que pide la vista de vulnerabilidades
         await guarda(f"/api/cve/{c['id']}/enrich")
     for i in respuestas["/api/reports"]:
         rid = i.get("report_id") or i["id"]
