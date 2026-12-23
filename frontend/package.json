@@ -9,6 +9,7 @@
     "build:exe": "npm run build && electron-builder --win",
     "dev": "vite --host 0.0.0.0 --port 3000",
     "build": "vite build",
+    "build:demo": "cross-env VITE_DEMO=1 vite build --base=/Proyecto-Master-Ciberseguridad-Evolve-Yoandy/ --outDir=dist-demo --emptyOutDir",
     "typecheck": "tsc -p .",
     "test": "vitest run",
     "test:watch": "vitest",

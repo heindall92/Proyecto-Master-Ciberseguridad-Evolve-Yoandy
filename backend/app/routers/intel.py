@@ -318,7 +318,7 @@ async def firewall_unblock(
         cdb_ok = int(cdb_res.get("error", 1)) == 0
         detail["cdb"] = cdb_res
     except Exception as e:
-        detail["cdb_error"] = str(e)
+        detail["cdb_error"] = str(e) or type(e).__name__
         logger.warning("Firewall unblock — CDB upload falló para %s: %s", ip, e)
 
     if not cdb_ok:  # igual que al bloquear: si Wazuh no lo confirma, la IP sigue figurando como bloqueada

@@ -99,7 +99,9 @@ async def rate_limit_middleware(request: Request, call_next):
     from app.client_info import real_ip
     ip = real_ip(request.client.host if request.client else None, request.headers) or "unknown"
 
-    skip_paths = {"/health", "/docs", "/openapi.json", "/api/auth/login", "/api/auth/logout"}
+    # El webhook va firmado (HMAC) y llega entero desde la IP del manager: con el cupo de 60 por
+    # minuto, un ataque ruidoso lo bloqueaba 5 minutos y sus alertas se perdían justo entonces.
+    skip_paths = {"/health", "/docs", "/openapi.json", "/api/auth/login", "/api/auth/logout", "/api/webhook/wazuh"}
     if request.url.path in skip_paths:
         return await call_next(request)
 

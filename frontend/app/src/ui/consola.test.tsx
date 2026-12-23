@@ -44,7 +44,7 @@ describe("registro de IOC", () => {
   });
 
   it("un lector ve la lista, pero no puede cambiar estados ni borrar", async () => {
-    entrar("lector");
+    entrar("viewer");
     await pintar(<IntelIocs es />);
     expect((await screen.findByTitle("Solo administrador o analista") as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByRole("button", { name: /Eliminar/ })).toBeNull();

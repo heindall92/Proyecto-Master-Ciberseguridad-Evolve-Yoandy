@@ -229,3 +229,13 @@ async def test_la_lista_blanca_protege_la_ip_y_se_puede_retirar():
 @pytest.mark.req("RF-11")
 def test_las_consultas_de_hunting_no_se_tragan_los_fallos():
     assert "_search(" not in Path(hunting.__file__).read_text(encoding="utf-8")
+
+
+@pytest.mark.asyncio
+@pytest.mark.req("RF-14", "RNF-05")
+async def test_una_rafaga_de_alertas_no_deja_fuera_al_manager():
+    async with client_as() as ac:
+        sin_firma = [(await ac.post("/api/webhook/wazuh", json={"rule": {"level": 5}})).status_code for _ in range(70)]
+        assert set(sin_firma) <= {401, 403}  # se rechazan por la firma, nunca con 429
+        otras = [(await ac.post("/api/ioc", json={})).status_code for _ in range(70)]
+        assert 429 in otras  # el resto de escrituras conserva su límite

@@ -1,5 +1,5 @@
 import { createPortal } from "react-dom";
-import { useEffect, useState, useRef, useCallback, useMemo } from "react";
+import { Suspense, lazy, useEffect, useState, useRef, useCallback, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import logger from "../lib/logger";
 import { sanitizePlainText } from "../lib/sanitize";
@@ -45,21 +45,8 @@ import {
   ChatMessage, ChatAttachment,
 } from "../store/chatSlice";
 
-import AssetsView from "./AssetsView";
-import SystemView from "./SystemView";
-import UsersView from "./UsersView";
 import DashboardSuperFinal from "./DashboardSuperFinal";
 import { translations } from "./translations";
-import SystemSettingsView from "./SystemSettingsView";
-import SiemView from "./SiemView";
-import IntelHub from "./intel/IntelHub";
-import CowrieView from "./CowrieView";
-import AnalystWorkspace from "./AnalystWorkspace";
-import RunbooksView from "./RunbooksView";
-import SocMaturityView from "./SocMaturityView";
-import ReportsCenter from "./ReportsCenter";
-import ProfileView from "./ProfileView";
-import AboutView from "./AboutView";
 import CinematicIntro from "./components/CinematicIntro";
 import InviteActivation, { readInviteToken } from "./components/InviteActivation";
 import "./premium/premium.css";
@@ -81,6 +68,21 @@ import {
   KeyRound, BarChart3, FileText, ShieldCheck, BookOpen, Briefcase, FileBarChart, Users,
   Paperclip, SendHorizontal, X, File as FileIcon, FileSpreadsheet, Trash2,
 } from "lucide-react";
+
+// Cada sección se descarga al abrirla: la entrada solo carga la vista general
+const AssetsView = lazy(() => import("./AssetsView"));
+const SystemView = lazy(() => import("./SystemView"));
+const UsersView = lazy(() => import("./UsersView"));
+const SystemSettingsView = lazy(() => import("./SystemSettingsView"));
+const SiemView = lazy(() => import("./SiemView"));
+const IntelHub = lazy(() => import("./intel/IntelHub"));
+const CowrieView = lazy(() => import("./CowrieView"));
+const AnalystWorkspace = lazy(() => import("./AnalystWorkspace"));
+const RunbooksView = lazy(() => import("./RunbooksView"));
+const SocMaturityView = lazy(() => import("./SocMaturityView"));
+const ReportsCenter = lazy(() => import("./ReportsCenter"));
+const ProfileView = lazy(() => import("./ProfileView"));
+const AboutView = lazy(() => import("./AboutView"));
 
 // Adjuntos del chat: misma lista que el backend (schemas.CHAT_ATTACHMENT_TYPES). Sin SVG: puede llevar scripts.
 const CHAT_ATTACHMENT_TYPES = [
@@ -1196,6 +1198,7 @@ export default function App() {
                 transition={{ duration: 0.3, ease: "easeOut" }}
                 style={{ height: '100%' }}
               >
+                <Suspense fallback={<div className="ex-state" role="status"><span className="ex-state__spin" /></div>}>
                 {view === 'overview' && <DashboardSuperFinal isLockedProp={isLocked} showWidgetCatalog={showWidgetCatalog} setShowWidgetCatalog={setShowWidgetCatalog} lang={lang} />}
                 {(view === 'assets' || view === 'lsamonitor') && <AssetsView lang={lang} initialTab={view === 'lsamonitor' ? 'lsa' : 'hosts'} />}
                 {view === 'users' && <UsersView lang={lang} />}
@@ -1219,6 +1222,7 @@ export default function App() {
                     <button onClick={() => dispatch(setView('overview'))} style={{ padding: '8px 20px', background: 'rgba(60,255,158,0.1)', border: '1px solid var(--signal)', color: 'var(--signal)', cursor: 'pointer', borderRadius: '8px', fontSize: '11px', fontWeight: 600 }}>← {es ? 'VOLVER A VISTA GENERAL' : 'BACK TO OVERVIEW'}</button>
                   </div>
                 )}
+                </Suspense>
               </motion.div>
             </AnimatePresence>
           </div>
