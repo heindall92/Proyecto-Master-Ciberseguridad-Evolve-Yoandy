@@ -11,8 +11,8 @@ import { getThreatMap } from "../lib/api";
  *
  * Leaflet directo (BSD-2): react-leaflet usa la licencia Hippocratic-2.1, que añade
  * restricciones de uso incompatibles con la GPLv2 del proyecto. Las ventanas emergentes se
- * construyen con nodos DOM y textContent: IP, ciudad y ASN vienen de un servicio externo de
- * geolocalización y nunca se interpretan como HTML.
+ * construyen con nodos DOM y textContent: la IP la elige el atacante y nunca se interpreta como
+ * HTML. La ubicación sale de la base GeoLite2 del indexador de Wazuh (sin consultar a terceros).
  */
 
 interface AttackPoint {
@@ -34,16 +34,17 @@ export default function ThreatMapView({ lang = "es", onAnalyze }: { lang?: strin
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [hours, setHours] = useState(24);
+  const [down, setDown] = useState(false);
   const theme = typeof document !== "undefined" && document.body.dataset.theme === "light" ? "light" : "dark";
   const names = useMemo(() => { try { return new Intl.DisplayNames([es ? "es" : "en"], { type: "region" }); } catch { return null; } }, [es]);
   const countryName = (code: string) => { try { return (code && code !== "XX" && names?.of(code)) || code; } catch { return code; } };
 
   const load = async () => {
-    setLoading(true);
+    setLoading(true); setDown(false);
     try {
       const data = await getThreatMap(hours);
       setAttacks(data.attacks || []); setCountries(data.countries || []); setTotal(data.total_attacks || 0);
-    } catch (e) { logger.error("Threat map error:", e); }
+    } catch (e) { logger.error("Threat map error:", e); setDown(true); setAttacks([]); setCountries([]); setTotal(0); }
     finally { setLoading(false); }
   };
   useEffect(() => { load(); const iv = setInterval(load, 60000); return () => clearInterval(iv); }, [hours]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -95,7 +96,7 @@ export default function ThreatMapView({ lang = "es", onAnalyze }: { lang?: strin
     const place = document.createElement("span");
     place.textContent = [a.city, countryName(a.country_code || a.country)].filter(Boolean).join(", ");
     box.append(place);
-    for (const [k, v] of [["IP", a.ip], ["ASN", a.as || a.isp || "—"], [es ? "Eventos" : "Events", String(a.count)]]) {
+    for (const [k, v] of [["IP", a.ip], [es ? "Eventos" : "Events", String(a.count)]]) {
       const row = document.createElement("span");
       const key = document.createElement("i");
       key.textContent = k;
@@ -116,7 +117,7 @@ export default function ThreatMapView({ lang = "es", onAnalyze }: { lang?: strin
     <div className="tm">
       <div className="in-bar">
         <div className="in-seg" role="group" aria-label={es ? "Ventana de tiempo" : "Time window"}>
-          {[1, 6, 24].map(h => <button key={h} type="button" aria-pressed={hours === h} onClick={() => setHours(h)}>{h} h</button>)}
+          {[1, 24, 168].map(h => <button key={h} type="button" aria-pressed={hours === h} onClick={() => setHours(h)}>{h === 168 ? "7 d" : `${h} h`}</button>)}
         </div>
         <div className="tm-stats">
           <span><Crosshair size={13} /><b>{total.toLocaleString("es-ES")}</b> {es ? "ataques" : "attacks"}</span>
@@ -149,7 +150,7 @@ export default function ThreatMapView({ lang = "es", onAnalyze }: { lang?: strin
               ))}
             </ul>
           ) : (
-            <p className="in-empty">{loading ? (es ? "Cargando…" : "Loading…") : (es
+            <p className="in-empty">{loading ? (es ? "Cargando…" : "Loading…") : down ? (es ? "El indexador de Wazuh no responde." : "The Wazuh indexer is not responding.") : (es
               ? "Sin orígenes geolocalizados en esta ventana. En el laboratorio las IP atacantes son privadas (172.18.x.x) y no tienen ubicación."
               : "No geolocated origins in this window.")}</p>
           )}

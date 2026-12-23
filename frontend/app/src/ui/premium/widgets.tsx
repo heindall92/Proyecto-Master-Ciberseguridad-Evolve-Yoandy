@@ -48,7 +48,7 @@ export function Sparkline({ points, height = 28 }: { points: number[]; height?: 
 export type Tone = "accent" | "danger" | "warning" | "info" | "ok";
 
 export function KpiCard({ icon: Icon, label, value, unit, sub, tone = "accent", spark, onClick }: {
-  icon: LucideIcon; label: string; value: number; unit?: string; sub?: React.ReactNode; tone?: Tone; spark?: number[]; onClick?: () => void;
+  icon: LucideIcon; label: string; value: number | null | undefined; unit?: string; sub?: React.ReactNode; tone?: Tone; spark?: number[]; onClick?: () => void;
 }) {
   const Tag = onClick ? "button" : "div";
   return (
@@ -57,7 +57,7 @@ export function KpiCard({ icon: Icon, label, value, unit, sub, tone = "accent", 
         <span className="vx-kpi__icon"><Icon size={16} /></span>
         <span className="vx-kpi__label">{label}</span>
       </div>
-      <div className="vx-kpi__value"><AnimatedNumber value={value} />{unit && <small className="vx-kpi__unit">{unit}</small>}</div>
+      <div className="vx-kpi__value">{value == null ? "—" : <AnimatedNumber value={value} />}{value != null && unit && <small className="vx-kpi__unit">{unit}</small>}</div>
       {sub && <div className="vx-kpi__sub">{sub}</div>}
       {spark && spark.length > 1 && <Sparkline points={spark} />}
     </Tag>

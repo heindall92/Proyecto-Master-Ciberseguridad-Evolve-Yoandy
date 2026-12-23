@@ -2,6 +2,7 @@ export const translations = {
   es: {
     status: "ESTADO",
     operative: "OPERATIVO",
+    no_siem: "SIN SIEM",
     incidents: "INCIDENTES",
     alerts_24h: "ALERTAS 24H",
     notifications: "NOTIFICACIONES",
@@ -159,6 +160,7 @@ export const translations = {
   en: {
     status: "STATUS",
     operative: "OPERATIONAL",
+    no_siem: "NO SIEM",
     incidents: "INCIDENTS",
     alerts_24h: "ALERTS 24H",
     notifications: "NOTIFICATIONS",

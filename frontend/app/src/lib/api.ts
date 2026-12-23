@@ -608,7 +608,7 @@ export interface SocMetrics {
   techniques_seen: string[];
   techniques_covered: number | null;
   techniques_total: number | null;
-  alerts_24h: number;
+  alerts_24h: number | null;
   generated_at: string;
 }
 

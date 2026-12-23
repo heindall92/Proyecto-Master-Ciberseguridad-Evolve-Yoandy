@@ -6,6 +6,7 @@ import {
   vtCheckIp, vtCheckHash, vtCheckDomain, listIOCs, addIOC, updateIOC, deleteIOC, setMyVtApiKey, getVtKeyStatus,
   blockIp, unblockIp, abuseCheckIp, getAbuseKeyStatus, setMyAbuseKey, type AbuseIpResult,
 } from "../../lib/api";
+import { useAppSelector } from "../../store/hooks";
 import { HoldButton, toast } from "../premium/widgets";
 
 /** IOCs: análisis (VirusTotal + AbuseIPDB) a la izquierda y lista de vigilancia a la derecha. */
@@ -30,6 +31,9 @@ export default function IntelIocs({ es, initialIp }: { es: boolean; initialIp?: 
   const [keys, setKeys] = useState({ vt: false, abuse: false });
   const [keyForm, setKeyForm] = useState<null | { vt: string; abuse: string }>(null);
   const type = detectType(query.trim());
+  // El backend solo deja cambiar el registro a administradores y analistas
+  const canEdit = useAppSelector((s) => ["admin", "analyst", "analista"].includes(s.auth.user?.role ?? ""));
+  const reason = (e: unknown) => { const m = e instanceof Error ? e.message : String(e); return m.match(/"detail":\s*"([^"]+)"/)?.[1] ?? m; };
 
   const loadList = async () => { try { setList(await listIOCs()); } catch { setList([]); } };
   useEffect(() => {
@@ -63,16 +67,16 @@ export default function IntelIocs({ es, initialIp }: { es: boolean; initialIp?: 
 
   const iocPayload = (statusVal: string, tag: string) => ({
     value: query.trim(), ioc_type: type, malicious_score: result?.malicious || 0, total_engines: result?.total || 0,
-    country: result?.country, asn: result?.asn, as_owner: result?.as_owner, tags: [...(result?.tags || []), tag], status: statusVal, vt_report: result,
+    country: result?.country, asn: result?.asn, as_owner: result?.as_owner, tags: [...(result?.tags || []).slice(0, 15), tag], status: statusVal, vt_report: result,
   });
 
   const watch = async () => {
     try { await addIOC(iocPayload("watchlist", "watchlist-manual")); toast(es ? "Añadido a vigilancia." : "Added to watchlist.", "ok"); loadList(); }
-    catch { toast(es ? "No se pudo añadir (¿ya existe?)." : "Could not add (exists?).", "err"); }
+    catch (e) { toast(`${es ? "No se pudo añadir" : "Could not add"}: ${reason(e)}`, "err"); }
   };
   const whitelist = async () => {
     try { await addIOC(iocPayload("whitelist", "whitelist-manual")); toast(es ? "En lista blanca (excluido de bloqueos automáticos)." : "Whitelisted.", "ok"); loadList(); }
-    catch { toast(es ? "No se pudo añadir a lista blanca." : "Could not whitelist.", "err"); }
+    catch (e) { toast(`${es ? "No se pudo añadir a la lista blanca" : "Could not whitelist"}: ${reason(e)}`, "err"); }
   };
   const block = async () => {
     const v = query.trim();
@@ -81,29 +85,32 @@ export default function IntelIocs({ es, initialIp }: { es: boolean; initialIp?: 
       catch { toast(es ? "No se pudo registrar el bloqueo." : "Could not record block.", "err"); }
       return;
     }
-    await addIOC(iocPayload("blocked", "blocked-firewall")).catch(() => {});
     try {
+      // Primero Wazuh: la IP solo figura como bloqueada si él lo confirma. Después se guarda el análisis.
       const r = await blockIp(v);
+      if (result) await addIOC(iocPayload("blocked", "blocked-firewall")).catch(() => {});
       // Aviso honesto de lo que Wazuh confirmó realmente
       const msg = r.active_response && r.cdb_applied ? (es ? "firewall-drop aplicado y añadida a la lista CDB." : "firewall-drop applied and added to CDB.")
         : r.active_response ? (es ? "firewall-drop activo; la lista CDB no se actualizó." : "firewall-drop active; CDB not updated.")
         : r.cdb_applied ? (es ? "añadida a la lista CDB; el firewall-drop no se confirmó." : "added to CDB; firewall-drop not confirmed.")
         : (es ? "registrado, pero Wazuh no confirmó la acción." : "recorded but Wazuh did not confirm.");
       toast(`IP ${v}: ${msg}`, r.active_response || r.cdb_applied ? "ok" : "err");
-    } catch (e) { toast(`${es ? "No se pudo bloquear en Wazuh" : "Could not block in Wazuh"}: ${e instanceof Error ? e.message : e}`, "err"); }
+    } catch (e) { toast(`${es ? "No se pudo bloquear en Wazuh" : "Could not block in Wazuh"}: ${reason(e)}`, "err"); }
     finally { loadList(); }
   };
 
   const cycle = async (ioc: any) => {
     const next = ioc.status === "watchlist" ? "blocked" : ioc.status === "blocked" ? "cleared" : "watchlist";
     try {
-      if (ioc.status === "blocked" && ioc.ioc_type === "ip") await unblockIp(ioc.value).catch(() => {});
-      await updateIOC(ioc.id, { status: next }); loadList();
-    } catch { toast(es ? "No se pudo cambiar el estado." : "Could not change status.", "err"); }
+      if (ioc.ioc_type === "ip" && next === "blocked") await blockIp(ioc.value);
+      else if (ioc.ioc_type === "ip" && ioc.status === "blocked") await unblockIp(ioc.value);
+      else await updateIOC(ioc.id, { status: next });
+    } catch (e) { toast(`${es ? "No se pudo cambiar el estado" : "Could not change status"}: ${reason(e)}`, "err"); }
+    finally { loadList(); }
   };
   const remove = async (ioc: any) => {
     if (!confirm(es ? `¿Eliminar ${ioc.value} del registro?` : `Delete ${ioc.value}?`)) return;
-    try { await deleteIOC(ioc.id); loadList(); } catch { toast(es ? "No se pudo eliminar." : "Could not delete.", "err"); }
+    try { await deleteIOC(ioc.id); loadList(); } catch (e) { toast(`${es ? "No se pudo eliminar" : "Could not delete"}: ${reason(e)}`, "err"); }
   };
 
   const saveKeys = async () => {
@@ -176,13 +183,13 @@ export default function IntelIocs({ es, initialIp }: { es: boolean; initialIp?: 
               </div>
             ) : <p className="in-hint">AbuseIPDB: {abuse.error?.includes("401") ? (es ? "configura tu clave para ver la reputación comunitaria." : "set your API key.") : abuse.error}</p>)}
 
-            <div className="in-actions">
+            {canEdit && <div className="in-actions">
               <button type="button" className="vp-btn" onClick={watch}><Eye size={14} />{es ? "Vigilar" : "Watch"}</button>
               <button type="button" className="vp-btn" onClick={whitelist}><CheckCircle2 size={14} />{es ? "Lista blanca" : "Whitelist"}</button>
               <HoldButton className="in-block" onConfirm={block} title={es ? "Mantén pulsado para bloquear" : "Hold to block"}>
                 <Ban size={14} />{type === "ip" ? (es ? "Bloquear en firewall" : "Block in firewall") : (es ? "Marcar bloqueado" : "Mark blocked")}
               </HoldButton>
-            </div>
+            </div>}
 
             <div className="in-seg in-tabs" role="tablist">
               {([["engines", es ? "Motores" : "Engines"], ["details", es ? "Detalles" : "Details"], ...(result.whois ? [["whois", "WHOIS"]] : []), ...(result.resolutions ? [["dns", "DNS"]] : []), ["community", es ? "Comunidad" : "Community"]] as [Tab, string][]).map(([k, l]) => (
@@ -233,8 +240,8 @@ export default function IntelIocs({ es, initialIp }: { es: boolean; initialIp?: 
               <I size={14} className="in-wlist__icon" />
               <button type="button" className="in-wlist__val" onClick={() => { setQuery(i.value); analyze(i.value); }} title={es ? "Volver a analizar" : "Re-analyze"}>{i.value}</button>
               <span className={`in-det${i.malicious_score >= 3 ? " is-bad" : ""}`}>{i.malicious_score}/{i.total_engines}</span>
-              <button type="button" className={`in-st in-st--${i.status}`} onClick={() => cycle(i)} title={es ? "Cambiar estado (vigilancia → bloqueado → resuelto)" : "Cycle status"}>{STATUS_LABEL[i.status]?.[es ? 0 : 1] ?? i.status}</button>
-              <button type="button" className="vx-iconbtn" onClick={() => remove(i)} aria-label={es ? "Eliminar" : "Delete"}><Trash2 size={13} /></button>
+              <button type="button" className={`in-st in-st--${i.status}`} onClick={() => cycle(i)} disabled={!canEdit} title={!canEdit ? (es ? "Solo administrador o analista" : "Admin or analyst only") : es ? "Cambiar estado (vigilancia → bloqueado → resuelto)" : "Cycle status"}>{STATUS_LABEL[i.status]?.[es ? 0 : 1] ?? i.status}</button>
+              {canEdit && <button type="button" className="vx-iconbtn" onClick={() => remove(i)} aria-label={`${es ? "Eliminar" : "Delete"} ${i.value}`}><Trash2 size={13} /></button>}
             </li>
           ); })}
         </ul>

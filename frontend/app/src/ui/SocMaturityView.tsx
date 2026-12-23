@@ -99,7 +99,7 @@ export default function SocMaturityView({ lang = "es" }: { lang?: string }) {
             <section className="in-panel">
               <header className="in-watch__head"><Crosshair size={15} /><h3>{es ? "Técnicas observadas (7 d)" : "Techniques seen (7 d)"}</h3></header>
               <div className="in-tags bf-pad">{m?.techniques_seen.length ? m.techniques_seen.map(t => <span key={t}>{t}</span>) : <span className="in-muted">—</span>}</div>
-              <p className="in-muted bf-pad">{(m?.alerts_24h ?? 0).toLocaleString("es-ES")} {es ? "alertas en 24 h" : "alerts in 24 h"}</p>
+              <p className="in-muted bf-pad">{m?.alerts_24h?.toLocaleString("es-ES") ?? "—"} {es ? "alertas en 24 h" : "alerts in 24 h"}</p>
             </section>
           </div>
 

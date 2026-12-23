@@ -227,3 +227,7 @@ body[data-theme="light"] .vx-sev--info { --sev: #0b6f94; }
   .vx-overview .vx-card__tools { gap: 4px; }
 }
 .vx-kpi__unit { margin-left: 4px; font: 600 15px var(--sans); color: var(--text-dim); letter-spacing: 0; }
+
+/* Aviso de SIEM sin conexión */
+.vx-down { display: flex; align-items: center; gap: 10px; margin: 0 12px 4px; padding: 10px 14px; border-radius: 10px; font-size: 14px; line-height: 1.4; color: var(--text-bright); background: color-mix(in srgb, var(--danger) 12%, transparent); border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent); }
+.vx-down svg { flex: none; color: var(--danger); }

@@ -4,14 +4,12 @@ import type { TicketOut } from "../lib/api";
 interface DashboardState {
   stats: any;
   recentOpenTickets: TicketOut[];
-  lastTicketCount: number;
   notifSeen: boolean;
 }
 
 const initialState: DashboardState = {
   stats: null,
   recentOpenTickets: [],
-  lastTicketCount: 0,
   notifSeen: false,
 };
 
@@ -31,15 +29,12 @@ const dashboardSlice = createSlice({
     setRecentOpenTickets(state, action: PayloadAction<TicketOut[]>) {
       state.recentOpenTickets = action.payload;
     },
-    setLastTicketCount(state, action: PayloadAction<number>) {
-      state.lastTicketCount = action.payload;
-    },
     setNotifSeen(state, action: PayloadAction<boolean>) {
       state.notifSeen = action.payload;
     },
   },
 });
 
-export const { setStats, patchStats, setRecentOpenTickets, setLastTicketCount, setNotifSeen } =
+export const { setStats, patchStats, setRecentOpenTickets, setNotifSeen } =
   dashboardSlice.actions;
 export default dashboardSlice.reducer;
