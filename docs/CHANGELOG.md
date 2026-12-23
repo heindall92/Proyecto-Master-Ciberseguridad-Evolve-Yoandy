@@ -4,6 +4,40 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ---
 
+## [Sin publicar] — 2026-12-23 — Detección comprobada, consola honesta y demo pública
+
+### 🔴 Actualizar cuanto antes
+- **Vite 7.3.8**: la versión anterior tenía una vulnerabilidad crítica de ejecución remota de código en el servidor de desarrollo, que es el que sirve la consola en el `docker-compose.yml` por defecto. En una instalación en marcha: `docker compose --profile labs up -d --build`.
+
+### 🍯 Honeypot
+- **La shell simulada fallaba tras cada acceso**: `cowrie.cfg` apuntaba a un `fs.pickle` que no existe en la imagen. No se registraba ningún comando y lo que tecleaba el atacante se guardaba como usuario y contraseña. Comprobado ahora por SSH y por Telnet.
+- **El señuelo ya no se delata**: el saludo SSH anunciaba Ubuntu y la shell respondía Debian. Fuera también las opciones que Cowrie ignoraba.
+
+### 🛡️ Detección
+- **Cuatro reglas corregidas** (100103, 100121, 100160 y 100700): no saltaban con el formato real de Cowrie o saltaban de más («cat» contaba como «at»).
+- **`scripts/test_rules.sh`**: 24 ataques contra el motor real de Wazuh, también en la integración continua.
+- **Técnicas ATT&CK**: con dos técnicas en la misma regla, la segunda salía con el código de la primera (Brute Force como T1078) en el SIEM, los informes y la capa de Navigator.
+- **Ráfagas**: el webhook del manager contaba para el límite de escrituras por IP. Con más de 60 alertas por minuto quedaba fuera cinco minutos y esas alertas se perdían, justo durante un ataque.
+
+### 🖥️ Consola
+- **Un SIEM caído ya no parece «0 alertas»**: la API responde 503 y la consola lo avisa y muestra «—».
+- **Una sola escala de severidad** (12 / 9 / 5) en panel, SIEM, monitores e informes.
+- **Bloqueo**: IOC e Inteligencia pasan primero por Wazuh; el botón de lista blanca daba siempre error; desbloquear avisa si Wazuh no lo confirma.
+- **Mapa de ataques** rehecho, con ventanas de 1 h, 24 h y 7 días y geolocalización local (GeoLite2 del indexador).
+- **Inglés completo** en Honeypots, Runbooks, Sistema, Usuarios, invitaciones e informes ejecutivo y GRC. Una prueba impide añadir un texto sin traducción.
+- **SIEM**: la descripción de la alerta quedaba en 40 píxeles en ventanas medianas; en móvil no se veían las técnicas ni los atacantes.
+- Barra lateral por secciones, «Acerca de» con el equipo, intro que se puede saltar, respeto al movimiento reducido y tema aplicado antes de pintar, sin parpadeo.
+- La consola carga la mitad: el paquete principal pasa de 500 a 230 KB comprimidos.
+
+### ▶️ Demo pública
+- **[Consola completa en el navegador](https://heindall92.github.io/Proyecto-Master-Ciberseguridad-Evolve-Yoandy/)**, sin instalar nada: 770 alertas de ejemplo, IP reservadas para documentación y países ficticios. `npm run build:demo` la compila y `.github/workflows/demo.yml` la comprueba y la publica.
+
+### 🔒 Dependencias
+- **Backend**: 37 paquetes que no usaba nadie, fuera (de 81 a 45). `pip-audit` y `npm audit`, sin avisos.
+
+### 🧪 Pruebas
+- Backend **89/89**, consola **78/78**, reglas **24/24** y recorrido de la demo en navegador real.
+
 ## [Sin publicar] — 2026-12-04 — Auditoría de dependencias en verde
 
 ### 🔒 Dependencias

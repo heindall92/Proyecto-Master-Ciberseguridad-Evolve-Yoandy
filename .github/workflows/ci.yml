@@ -5,6 +5,7 @@
 #   · backend   → lint de errores graves (ruff) + suite pytest + matriz de trazabilidad
 #   · consola   → comprobación de tipos (tsc) + pruebas unitarias (Vitest) + build de producción
 #   · auditoría → pip-audit y npm audit (falla con vulnerabilidades altas o críticas)
+#   · detección → reglas y decodificadores propios contra el motor real de Wazuh (wazuh-logtest)
 #   · imágenes  → build de las imágenes Docker del backend y del gateway (sin publicar)
 # Además, cada lunes se repite la auditoría: aparecen CVE nuevas aunque el código no cambie.
 # ═══════════════════════════════════════════════════════════════════════
@@ -90,6 +91,16 @@ jobs:
             echo "::error::El build referencia Google Fonts"; exit 1
           fi
           ls app/dist/assets/*.woff2 > /dev/null
+
+  deteccion:
+    name: Reglas de detección
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: github.event_name != 'schedule'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ataques de prueba contra el motor real de Wazuh
+        run: bash scripts/test_rules.sh
 
   audit:
     name: Auditoría de dependencias

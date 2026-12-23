@@ -1,5 +1,6 @@
 """El SIEM frente al indexador: consultas válidas, fallos visibles y registro de IOC protegido
 (RF-02, RF-13, RF-14, RNF-05, RNF-06)."""
+import configparser
 import json
 import re
 from pathlib import Path
@@ -257,3 +258,21 @@ async def test_cada_tecnica_mitre_sale_con_su_propio_codigo(indexer):
     assert {k: f["technique"] for k, f in filas.items()} == {
         "T1078": "Valid Accounts", "T1110": "Brute Force", "T1496": "Resource Hijacking", "T9999": "T9999"}
     assert filas["T1496"]["tactics"] == ["Impact"] and filas["T1110"]["tactics"] == []
+
+
+# ── Honeypot ─────────────────────────────────────────────────────────────────
+
+def _cowrie_cfg() -> Path | None:
+    ruta = Path(__file__).resolve().parents[2] / "cowrie_config" / "cowrie.cfg"
+    return ruta if ruta.exists() else None
+
+
+@pytest.mark.skipif(_cowrie_cfg() is None, reason="dentro del contenedor del backend no está la configuración de Cowrie")
+def test_el_senuelo_no_se_delata():
+    """El saludo SSH y «ssh -V» dicen el mismo sistema que la shell simulada (Debian 12), y no se
+    fija un «filesystem» que la imagen no trae (dejaba al honeypot sin registrar comandos)."""
+    cfg = configparser.ConfigParser()
+    cfg.read(_cowrie_cfg(), encoding="utf-8")
+    saludo = cfg["ssh"]["version"].removeprefix("SSH-2.0-")
+    assert "Debian" in saludo and cfg["shell"]["ssh_version"].startswith(saludo)
+    assert "filesystem" not in cfg["shell"]
