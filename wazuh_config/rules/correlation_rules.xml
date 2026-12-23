@@ -10,9 +10,12 @@
 -->
 <group name="valhalla,correlation,">
 
-  <!-- Ataque sostenido: 20+ eventos Cowrie de la misma IP en 5 minutos -->
-  <rule id="100700" level="12" frequency="20" timeframe="300">
-    <if_matched_sid>100100</if_matched_sid>
+  <!-- Ataque sostenido: 20+ eventos Cowrie de la misma IP en 5 minutos.
+       Se cuenta por grupo: con <if_matched_sid>100100</if_matched_sid> no saltaba nunca, porque cada
+       evento acaba en una regla hija (100101, 100110…) y 100100 no llega a contarse.
+       ignore="300": una alerta por ráfaga, no una cada 20 eventos. -->
+  <rule id="100700" level="12" frequency="20" timeframe="300" ignore="300">
+    <if_matched_group>cowrie</if_matched_group>
     <same_field>src_ip</same_field>
     <description>Correlación: ataque sostenido (20+ eventos) desde la misma IP</description>
     <group>attack_pattern,sustained,</group>

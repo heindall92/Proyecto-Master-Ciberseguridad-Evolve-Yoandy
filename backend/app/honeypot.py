@@ -30,7 +30,7 @@ async def overview(hours: int) -> dict[str, Any]:
     start, end = _window(hours)
     summary = await rb._honeypot_section(start, end)
     interval = "1h" if hours <= 48 else "6h"
-    resp = await osc._search({
+    resp = await osc._query({
         "size": 0,
         "query": rb._period_query(start, end, COWRIE),
         "aggs": {
@@ -58,7 +58,7 @@ async def overview(hours: int) -> dict[str, Any]:
 
 async def sessions(hours: int, limit: int = 40) -> list[dict[str, Any]]:
     start, end = _window(hours)
-    resp = await osc._search({
+    resp = await osc._query({
         "size": 0,
         "query": rb._period_query(start, end, COWRIE),
         "aggs": {"s": {"terms": {"field": "data.session", "size": limit, "order": {"last": "desc"}},
@@ -86,12 +86,12 @@ async def sessions(hours: int, limit: int = 40) -> list[dict[str, Any]]:
 async def session_events(session: str) -> list[dict[str, Any]]:
     if not SESSION_RE.match(session or ""):
         return []
-    resp = await osc._search({
+    resp = await osc._query({
         "size": 200, "sort": [{"@timestamp": {"order": "asc"}}],
         "query": {"bool": {"filter": [{"term": {"data.session": session}}, *COWRIE],
                            "must_not": [{"term": {"rule.groups": "ai_analysis"}}]}},
         "_source": ["@timestamp", "data.eventid", "data.input", "data.username", "data.password", "data.src_ip",
-                    "data.version", "data.url", "data.duration", "rule.id", "rule.level", "rule.description"],
+                    "data.version", "data.url", "data.duration_ms", "rule.id", "rule.level", "rule.description"],
     })
     out = []
     for h in resp.get("hits", {}).get("hits", []):
@@ -99,6 +99,6 @@ async def session_events(session: str) -> list[dict[str, Any]]:
         ev = d.get("eventid", "")
         detail = (d.get("input") if ev == "cowrie.command.input"
                   else f"{d.get('username', '')} / {d.get('password', '')}" if ev.startswith("cowrie.login")
-                  else d.get("version") or d.get("url") or (f"{d.get('duration')} s" if d.get("duration") else "") or r.get("description", ""))
+                  else d.get("version") or d.get("url") or (f"{float(d['duration_ms']) / 1000:.1f} s" if d.get("duration_ms") else "") or r.get("description", ""))
         out.append({"t": s.get("@timestamp"), "event": ev, "detail": detail, "rule": r.get("id"), "level": r.get("level")})
     return out

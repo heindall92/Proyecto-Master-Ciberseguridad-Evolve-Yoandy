@@ -5,6 +5,7 @@ event types, Cowrie timeline, and alert volume over time.
 """
 from __future__ import annotations
 
+import ipaddress
 import logging
 import re
 from datetime import datetime, timedelta, timezone
@@ -87,7 +88,35 @@ def _alerts_since(since: str) -> dict[str, Any]:
 _NO_IP = {"", "n/a", "unknown", "desconocida", "-", "none"}
 
 
-async def _search(body: dict[str, Any]) -> dict[str, Any]:
+class IndexerUnavailable(RuntimeError):
+    """El Wazuh Indexer no respondió o rechazó la consulta."""
+
+
+# Escala única de severidad (nivel de regla de Wazuh). La usan el SIEM, el webhook, el panel y los
+# informes: antes cada uno tenía su umbral y un nivel 5 era «baja» en el SIEM y «media» en el informe.
+SEVERITY_LEVELS = (("critical", 12), ("high", 9), ("medium", 5), ("low", 0))
+
+
+def severity_for(level: int) -> str:
+    return next(name for name, floor in SEVERITY_LEVELS if level >= floor or floor == 0)
+
+
+def severity_aggs() -> dict[str, Any]:
+    """Una agregación «filter» por severidad, con los mismos cortes que severity_for."""
+    out, top = {}, None
+    for name, floor in SEVERITY_LEVELS:
+        rng = {**({"gte": floor} if floor else {}), **({"lt": top} if top else {})}
+        out[name] = {"filter": {"range": {"rule.level": rng}}}
+        top = floor
+    return out
+
+
+async def _query(body: dict[str, Any]) -> dict[str, Any]:
+    """Consulta al indexador. Si falla, lanza IndexerUnavailable (la API responde 503).
+
+    Antes los fallos se convertían en una respuesta vacía: con el indexador caído, el panel
+    mostraba «0 alertas» y «Operativo», indistinguible de una noche tranquila.
+    """
     try:
         async with _client() as c:
             r = await c.post(f"/{INDEX}/_search", json=body)
@@ -101,7 +130,57 @@ async def _search(body: dict[str, Any]) -> dict[str, Any]:
             return data
     except Exception as e:
         logger.warning("OpenSearch query failed: %s", e)
+        raise IndexerUnavailable("El Wazuh Indexer no responde o rechazó la consulta") from e
+
+
+async def _search(body: dict[str, Any]) -> dict[str, Any]:
+    """Como _query, pero devuelve {} si falla. Solo para quien trata y declara la falta de datos (informes)."""
+    try:
+        return await _query(body)
+    except IndexerUnavailable:
         return {}
+
+
+_INTERVAL = re.compile(r"^[1-9]\d{0,2}[mhd]$")
+
+
+def _histogram(since: str, interval: str) -> dict[str, Any]:
+    """Histograma por fecha. `fixed_interval` admite múltiplos («5m», «6h»); `calendar_interval` los
+    rechaza con un 400, y por eso la gráfica de la última hora salía siempre vacía."""
+    if not _INTERVAL.match(interval):
+        raise ValueError(f"Intervalo no válido: {interval}")
+    return {"date_histogram": {"field": "@timestamp", "fixed_interval": interval, "min_doc_count": 0,
+                               "extended_bounds": {"min": since, "max": "now"}}}
+
+
+async def geolocate(ips: list[str]) -> dict[str, dict[str, Any]]:
+    """Ubica IPs públicas con la base GeoLite2 que trae el propio Wazuh Indexer.
+
+    Se simula un pipeline de ingesta (no se guarda nada): ninguna IP sale del SOC. Antes se
+    preguntaba a ip-api.com, un tercero, por HTTP sin cifrar.
+    """
+    public = []
+    for ip in dict.fromkeys(ips):
+        try:
+            if ipaddress.ip_address(ip).is_global:
+                public.append(ip)
+        except ValueError:
+            continue
+    if not public:
+        return {}
+    body = {
+        "pipeline": {"processors": [{"geoip": {"field": "ip", "target_field": "geo", "ignore_missing": True, "ignore_failure": True}}]},
+        "docs": [{"_source": {"ip": ip}} for ip in public],
+    }
+    try:
+        async with _client() as c:
+            r = await c.post("/_ingest/pipeline/_simulate", json=body)
+            r.raise_for_status()
+            sources = [d.get("doc", {}).get("_source", {}) for d in r.json().get("docs", [])]
+    except Exception as e:
+        logger.warning("Geolocalización no disponible en el indexador: %s", e)
+        return {}
+    return {s["ip"]: s["geo"] for s in sources if s.get("geo", {}).get("location")}
 
 
 # ── Retención de alertas (ISM) ───────────────────────────────────────────────
@@ -159,7 +238,7 @@ async def get_top_attackers(limit: int = 20, hours: int = 24) -> list[dict]:
             "by_src_ip": {"terms": {"field": "data.src_ip", "size": limit}, "aggs": sub_aggs},
         },
     }
-    resp = await _search(body)
+    resp = await _query(body)
     aggs = resp.get("aggregations", {})
     merged: dict[str, dict] = {}
     for name in ("by_srcip", "by_src_ip"):
@@ -190,7 +269,7 @@ async def get_alert_levels(hours: int = 24) -> list[dict]:
             }
         }
     }
-    resp = await _search(body)
+    resp = await _query(body)
     buckets = resp.get("aggregations", {}).get("levels", {}).get("buckets", [])
     return [{"level": b["key"], "count": b["doc_count"]} for b in buckets]
 
@@ -211,7 +290,7 @@ async def get_event_types(hours: int = 24) -> list[dict]:
             }
         }
     }
-    resp = await _search(body)
+    resp = await _query(body)
     buckets = resp.get("aggregations", {}).get("groups", {}).get("buckets", [])
     return [
         {
@@ -250,7 +329,7 @@ async def get_mitre_coverage(hours: int = 168) -> list[dict]:
             }
         }
     }
-    resp = await _search(body)
+    resp = await _query(body)
     buckets = resp.get("aggregations", {}).get("techniques", {}).get("buckets", [])
     result = []
     for b in buckets:
@@ -283,12 +362,7 @@ async def get_cowrie_timeline(hours: int = 24, interval: str = "1h") -> list[dic
         },
         "aggs": {
             "timeline": {
-                "date_histogram": {
-                    "field": "@timestamp",
-                    "calendar_interval": interval,
-                    "min_doc_count": 0,
-                    "extended_bounds": {"min": since, "max": "now"}
-                },
+                **_histogram(since, interval),
                 "aggs": {
                     "event_type": {"terms": {"field": "rule.description", "size": 1}}
                 }
@@ -298,7 +372,7 @@ async def get_cowrie_timeline(hours: int = 24, interval: str = "1h") -> list[dic
             "event_types": {"terms": {"field": "rule.description", "size": 10}}
         }
     }
-    resp = await _search(body)
+    resp = await _query(body)
     if not resp:
         return []
 
@@ -331,7 +405,7 @@ async def get_cowrie_stats(hours: int = 24) -> dict:
             "event_types": {"terms": {"field": "rule.description", "size": 10}}
         }
     }
-    resp = await _search(body)
+    resp = await _query(body)
     aggs = resp.get("aggregations", {})
     types = [
         {"type": b["key"], "count": b["doc_count"]}
@@ -356,17 +430,10 @@ async def get_alert_volume(hours: int = 24, interval: str = "1h") -> list[dict]:
         "size": 0,
         "query": _alerts_since(since),
         "aggs": {
-            "volume": {
-                "date_histogram": {
-                    "field": "@timestamp",
-                    "calendar_interval": interval,
-                    "min_doc_count": 0,
-                    "extended_bounds": {"min": since, "max": "now"}
-                }
-            }
+            "volume": _histogram(since, interval)
         }
     }
-    resp = await _search(body)
+    resp = await _query(body)
     buckets = resp.get("aggregations", {}).get("volume", {}).get("buckets", [])
     return [{"time": b["key_as_string"], "count": b["doc_count"]} for b in buckets]
 
@@ -380,20 +447,26 @@ async def get_dashboard_stats(hours: int = 24) -> dict:
         "query": _alerts_since(since),
         "aggs": {
             "total": {"value_count": {"field": "@timestamp"}},
-            "critical": {"filter": {"range": {"rule.level": {"gte": 12}}}},
-            "high": {"filter": {"range": {"rule.level": {"gte": 9, "lt": 12}}}},
+            **severity_aggs(),
             "unique_agents": {"cardinality": {"field": "agent.id"}},
-            "unique_ips": {"cardinality": {"field": "data.srcip"}},
+            # Wazuh guarda la IP en data.srcip y Cowrie en data.src_ip: hay que unir ambas.
+            # Si no, los atacantes del honeypot no se contaban.
+            "ips_wazuh": {"terms": {"field": "data.srcip", "size": 10000}},
+            "ips_cowrie": {"terms": {"field": "data.src_ip", "size": 10000}},
         }
     }
-    resp = await _search(body)
+    resp = await _query(body)
     aggs = resp.get("aggregations", {})
+    by_severity = {name: aggs.get(name, {}).get("doc_count", 0) for name, _ in SEVERITY_LEVELS}
+    attackers = {str(b["key"]) for k in ("ips_wazuh", "ips_cowrie") for b in aggs.get(k, {}).get("buckets", [])
+                 if str(b["key"]).strip().lower() not in _NO_IP}
     return {
         "total_alerts_24h": aggs.get("total", {}).get("value", 0),
-        "critical_alerts": aggs.get("critical", {}).get("doc_count", 0),
-        "high_alerts": aggs.get("high", {}).get("doc_count", 0),
+        "critical_alerts": by_severity["critical"],
+        "high_alerts": by_severity["high"],
+        "by_severity": by_severity,
         "unique_agents": aggs.get("unique_agents", {}).get("value", 0),
-        "unique_attackers": aggs.get("unique_ips", {}).get("value", 0),
+        "unique_attackers": len(attackers),
     }
 
 
@@ -411,7 +484,7 @@ async def get_recent_alerts(limit: int = 100, hours: int = 24) -> list[dict]:
             "agent.name", "agent.id", "data", "full_log", "location", "decoder.name"
         ]
     }
-    resp = await _search(body)
+    resp = await _query(body)
     hits = resp.get("hits", {}).get("hits", [])
     result = []
     for h in hits:
@@ -420,14 +493,7 @@ async def get_recent_alerts(limit: int = 100, hours: int = 24) -> list[dict]:
         agent = src.get("agent", {})
         data = src.get("data", {})
         level = int(rule.get("level", 0))
-        if level >= 12:
-            severity = "critical"
-        elif level >= 9:
-            severity = "high"
-        elif level >= 6:
-            severity = "medium"
-        else:
-            severity = "low"
+        severity = severity_for(level)
         src_ip = _cowrie_src_ip(data, rule.get("description", ""))
         result.append({
             "id": h.get("_id", ""),
@@ -472,7 +538,7 @@ async def get_cowrie_sessions(limit: int = 100, hours: int = 24) -> list[dict]:
             "data.geoip.country_code2",
         ]
     }
-    resp = await _search(body)
+    resp = await _query(body)
     hits = resp.get("hits", {}).get("hits", [])
     result = []
     for h in hits:
@@ -511,7 +577,7 @@ async def get_lsa_security_alerts(hours: int = 24, limit: int = 50) -> list[dict
         },
         "_source": ["@timestamp", "rule.description", "rule.level", "agent.name", "data.srcip"],
     }
-    resp = await _search(body)
+    resp = await _query(body)
     hits = resp.get("hits", {}).get("hits", [])
     out = []
     for i, h in enumerate(hits):
@@ -540,49 +606,6 @@ async def get_lsa_security_alerts(hours: int = 24, limit: int = 50) -> list[dict
         })
     return out
 
-async def get_mitre_stats(hours: int = 24) -> list[dict]:
-    """Agrega alertas por tactica MITRE."""
-    since = (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat()
-    body = {
-        "size": 0,
-        "query": _alerts_since(since),
-        "aggs": {
-            "tactics": {
-                "terms": {"field": "rule.mitre.tactic.keyword", "size": 10}
-            }
-        }
-    }
-    resp = await _search(body)
-    buckets = resp.get("aggregations", {}).get("tactics", {}).get("buckets", [])
-    return [{"tactic": b["key"], "count": b["doc_count"]} for b in buckets]
-
-async def get_honeypot_stats(hours: int = 24) -> dict:
-    """Extrae metricas clave de Cowrie (senuelo)."""
-    since = (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat()
-    body = {
-        "size": 0,
-        "query": {
-            "bool": {
-                "must": [
-                    {"range": {"@timestamp": {"gte": since}}},
-                    _cowrie_query_clause(),
-                ]
-            }
-        },
-        "aggs": {
-            "unique_ips": {"cardinality": {"field": "data.src_ip"}},
-            "top_passwords": {
-                "terms": {"field": "data.password.keyword", "size": 5}
-            }
-        }
-    }
-    resp = await _search(body)
-    aggs = resp.get("aggregations", {})
-    return {
-        "unique_attackers": aggs.get("unique_ips", {}).get("value", 0),
-        "top_passwords": [b["key"] for b in aggs.get("top_passwords", {}).get("buckets", [])]
-    }
-
 async def get_attack_path(ip: str, hours: int = 24) -> list[dict]:
     """Reconstruye la linea de tiempo de un atacante (Wazuh + Cowrie)."""
     since = (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat()
@@ -603,7 +626,7 @@ async def get_attack_path(ip: str, hours: int = 24) -> list[dict]:
         },
         "_source": ["@timestamp", "rule.description", "data.input", "data.session", "rule.groups"]
     }
-    resp = await _search(body)
+    resp = await _query(body)
     hits = resp.get("hits", {}).get("hits", [])
     path = []
     for h in hits:
@@ -631,8 +654,9 @@ async def _vuln_search(body: dict[str, Any]) -> dict[str, Any]:
             r.raise_for_status()
             return r.json()
     except Exception as e:
+        # 404 = aún no se ha analizado nada; cualquier otro fallo no puede leerse como «0 vulnerabilidades»
         logger.warning("Vulnerability index query failed: %s", e)
-        return {}
+        raise IndexerUnavailable("El Wazuh Indexer no respondió a la consulta de vulnerabilidades") from e
 
 
 async def get_agent_vulnerabilities(agent_id: str, limit: int = 200) -> list[dict[str, Any]]:

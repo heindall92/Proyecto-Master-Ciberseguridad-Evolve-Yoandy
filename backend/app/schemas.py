@@ -451,7 +451,7 @@ class MonitorUpdate(BaseModel):
 # --- IOC / Threat Intel ---
 
 IocType = Literal["ip", "domain", "hash", "url"]
-IocStatus = Literal["watchlist", "blocked", "cleared", "investigating"]
+IocStatus = Literal["watchlist", "blocked", "whitelist", "cleared", "investigating"]
 
 
 class IocCreate(BaseModel):
@@ -472,6 +472,12 @@ class IocCreate(BaseModel):
     @classmethod
     def strip_value(cls, v: str) -> str:
         return v.strip()
+
+    @field_validator("asn", mode="before")
+    @classmethod
+    def asn_as_text(cls, v: Any) -> Any:
+        """VirusTotal da el ASN como número; exigir texto rechazaba con 422 cualquier IP con ASN."""
+        return str(v) if isinstance(v, int) else v
 
 
 class IocUpdate(BaseModel):

@@ -36,10 +36,10 @@ async def _sync_wazuh_alerts_to_tickets(hours: int = 1) -> dict[str, Any]:
       (Antes los monitores se guardaban pero no se aplicaban.)
     - Alerta sin monitor: se escala si es de severidad alta o crítica (comportamiento anterior).
     """
-    alerts = await osc.get_recent_alerts(limit=500, hours=hours)
     created = linked = skipped = 0
     error: str | None = None
     try:
+        alerts = await osc.get_recent_alerts(limit=500, hours=hours)
         async with SessionLocal() as db:
             admin = (await db.execute(select(User).where(User.username == "admin"))).scalar_one_or_none()
             monitors = (await db.execute(select(Monitor).where(Monitor.enabled.is_(True)))).scalars().all()

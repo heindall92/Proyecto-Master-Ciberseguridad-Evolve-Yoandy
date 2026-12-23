@@ -37,7 +37,7 @@ from app.schemas import (
 )
 from app.security import InputValidator
 from app.services.files import ALLOWED_EVIDENCE_EXT, _safe_evidence_filename, _sha256_file
-from app.services.firewall import _apply_ip_block, _push_blocked_cdb
+from app.services.firewall import _apply_ip_block, _push_blocked_cdb, is_whitelisted
 from app.services.incidents import (
     ACTIVE_TICKET_STATUSES,
     CLASSIFICATION_LABEL_ES,
@@ -430,7 +430,7 @@ async def playbook_execute(
     if action == "block_ip":
         ip = InputValidator.validate_ip(req.ip)
         wl = (await db.execute(select(IOC).where(IOC.value == ip))).scalar_one_or_none()
-        if wl and any("whitelist" in (t or "").lower() for t in (wl.tags or [])):
+        if is_whitelisted(wl):
             raise HTTPException(409, "La IP está en whitelist")
         r = await _apply_ip_block(db, ip)
         if not r["cdb_ok"] and not r["ar_ok"]:
@@ -447,9 +447,13 @@ async def playbook_execute(
             existing.tags = [t for t in (existing.tags or []) if t != "blocked-firewall"]
         await db.flush()
         try:
-            await _push_blocked_cdb(db)
+            confirmed = int((await _push_blocked_cdb(db)).get("error", 1)) == 0
         except Exception as e:
+            confirmed = False
             logger.warning("Playbook unblock CDB falló: %s", e)
+        if not confirmed:
+            await db.rollback()
+            raise HTTPException(502, f"Wazuh no confirmó el desbloqueo de {ip}: sigue bloqueada")
         await db.commit()
         return {"ok": True, "action": action, "ip": ip}
 

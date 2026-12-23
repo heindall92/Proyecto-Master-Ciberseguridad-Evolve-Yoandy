@@ -81,7 +81,7 @@ async def run_query(query_id: str, hours: int = 168, limit: int = 20) -> dict[st
             "sort": [{"@timestamp": {"order": "desc"}}],
             "_source": ["@timestamp", "data.src_ip", "data.input", "rule.description"],
         }
-        resp = await osc._search(body)
+        resp = await osc._query(body)
         hits = resp.get("hits", {}).get("hits", [])
         results = [
             {
@@ -104,7 +104,7 @@ async def run_query(query_id: str, hours: int = 168, limit: int = 20) -> dict[st
     if "min_doc_count" in spec:
         terms_agg["min_doc_count"] = spec["min_doc_count"]
     body = {"size": 0, "query": {"bool": {"must": base_must, "must_not": not_ai}}, "aggs": {"hunt": {"terms": terms_agg}}}
-    resp = await osc._search(body)
+    resp = await osc._query(body)
     buckets = resp.get("aggregations", {}).get("hunt", {}).get("buckets", [])
     results = [{"value": b["key"], "count": b["doc_count"]} for b in buckets]
     return {"query_id": query_id, "name": spec["name"], "type": "aggregation", "count": len(results), "results": results}

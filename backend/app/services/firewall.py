@@ -15,6 +15,11 @@ def _can_block_ips(user: User) -> bool:
     return user.role.lower() in ("admin", "analyst", "analista")
 
 
+def is_whitelisted(ioc: IOC | None) -> bool:
+    """Lista blanca: por estado o por etiqueta. Estas IP no se bloquean ni a mano ni de forma automática."""
+    return ioc is not None and (ioc.status == "whitelist" or any("whitelist" in (t or "").lower() for t in (ioc.tags or [])))
+
+
 async def _build_blocked_cdb(db: AsyncSession) -> str:
     """Contenido de la lista CDB 'blocked-ips' desde los IOC bloqueados (formato key:value).
 
